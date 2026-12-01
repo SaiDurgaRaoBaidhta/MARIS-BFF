@@ -93,3 +93,16 @@ Reads the EGL source only; exits non-zero if any layout differs from the browser
 
 - Sessions are in memory: run one instance, or use sticky sessions, until Spring Session (JDBC/Redis) is added.
 - The middleware never retries calls automatically, because many programs update data.
+
+## Repositories and local run
+
+This repo holds the middleware, its docs (`docs/`) and the local compose file (`deploy/`). The UI is in the
+separate **maris-ui** repo; its dev server proxies `/api` to `http://localhost:8091`, so locally run:
+
+```
+mvn -q -DskipTests package
+PORT=8091 java -jar target/maris-middleware-0.1.0-SNAPSHOT.jar --spring.profiles.active=local
+```
+
+(Port 8090 is used by the MARIS-UI status page.) Split from the earlier combined `maris-modernization` repo
+on December 1, 2026, with history.

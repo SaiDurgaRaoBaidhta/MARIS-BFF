@@ -1,0 +1,11 @@
+# Every push and pull request runs all middleware tests; a failing test blocks the merge.
+name: tests
+on: [push, pull_request]
+jobs:
+  middleware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: mvn -q test
