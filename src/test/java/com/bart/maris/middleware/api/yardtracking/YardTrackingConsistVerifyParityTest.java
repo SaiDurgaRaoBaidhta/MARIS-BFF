@@ -93,7 +93,7 @@ class YardTrackingConsistVerifyParityTest {
     }
 
     static YardTrackingConsistVerifyService api(Parity p) {
-        return new YardTrackingConsistVerifyService(Parity.bundle(), p.legacy(), Clock.systemDefaultZone(), "");
+        return new YardTrackingConsistVerifyService(p.legacy(), "");
     }
 
     static List<Object> sent(List<Map.Entry<String, Map<String, Map<String, Object>>>> calls, String program) {

@@ -82,7 +82,7 @@ class IncidentsTrackingChangeParityTest {
     }
 
     static IncidentsTrackingChangeService api(Parity p) {
-        return new IncidentsTrackingChangeService(Parity.bundle(), p.legacy(), p.messages(), new EglTexts(Parity.bundle()), p.clock, "", WRITERS);
+        return new IncidentsTrackingChangeService(p.legacy(), p.messages(), new EglTexts(Parity.bundle()), p.clock, "", WRITERS);
     }
 
     @SuppressWarnings("unchecked")

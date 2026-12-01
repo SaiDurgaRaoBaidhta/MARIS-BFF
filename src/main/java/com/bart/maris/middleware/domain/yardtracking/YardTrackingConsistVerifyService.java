@@ -1,29 +1,38 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.LegacyBackend;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
-import com.fasterxml.jackson.databind.JsonNode;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.HashMap;
+import com.bart.maris.rules.Backend;
+import com.bart.maris.rules.yardtracking.ConsistVerifyRules;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
- * Verify / reset a pseudo train (MARIS_RUI/EGLSource/MRSYardTracking, old VHYT12I, opened from the car move window with
- * the track and positions of the cars picked). The old screen's rules are about 1,400 lines of per-car checks; this
- * service runs the screen's own statement groups on its records (YardTrackingConsistVerifyLogic), in the order the old
- * window runs them: VHYT12IS-INIT and VHYT12IS-LOAD-CARS when it opens (VHYT12A, VHYT12C per car, then the checks);
- * Verify runs VHYT12IS-VALID-CON (VHYT12B, then VHYT12IS-VERIFY: VHYT12A again and, when nothing moved, VHYT12D writes the
- * train); Reset runs VHYT12IS-RESET-CON (VHYT12E). The old message prompters become questions the caller answers and
- * sends back: the request is replayed from the opening with the answers given (the opening only reads).
+ * Verify / reset a pseudo train (old VHYT12I, opened from the car move window with the track and positions of the cars
+ * picked). The rules are in {@link ConsistVerifyRules}, run in the order the old window ran them: VHYT12IS-INIT and
+ * VHYT12IS-LOAD-CARS when it opens (VHYT12A, VHYT12C per car, then the checks); Verify runs VHYT12IS-VALID-CON (VHYT12B,
+ * then VHYT12IS-VERIFY: VHYT12A again and, when nothing moved, VHYT12D writes the train); Reset runs VHYT12IS-RESET-CON
+ * (VHYT12E). The old message boxes become questions the caller answers and sends back: the request is replayed from the
+ * opening with the answers given (the opening only reads).
  */
 public class YardTrackingConsistVerifyService {
-    static final String SCREEN = "VHYT12I";
-    /** the prompters that ask Yes/No: answer key -> prompter; their Yes runs the group the screen connects, No closes the window */
-    private static final Map<String, String> QUESTIONS = Map.of("carsInConsist", "CARS-IN-CON", "override", "CON-HAS-CARS");
+    /** the boxes that ask Yes/No: answer key -> box */
+    private static final Map<String, String> QUESTIONS = Map.of("carsInConsist", ConsistVerifyRules.CARS_IN_CON, "override", ConsistVerifyRules.CON_HAS_CARS);
+    /** the boxes' titles and their own texts (CON-HAS-CARS shows VHYT12IW-MSG.PROMPT-MSG) */
+    private static final Map<String, String> TITLES = Map.of(
+            ConsistVerifyRules.CON_HAS_CARS, "Consist number has already been identified",
+            ConsistVerifyRules.CARS_IN_CON, "Cars identified on other Pseudo Train",
+            ConsistVerifyRules.CAR_ERROR, "INVALID CAR(S)",
+            ConsistVerifyRules.CAR_MOVED, "CAR(S) HAVE MOVED");
+    private static final Map<String, String> TEXTS = Map.of(
+            ConsistVerifyRules.CARS_IN_CON, "Cars have already been identified on other Pseudo Trains. Do you want to override the train number? Yes to override. No to return to Yard Detail",
+            ConsistVerifyRules.CAR_ERROR, "Cars are not valid. Please return to Yard Detail and re-select cars.",
+            ConsistVerifyRules.CAR_MOVED, "Pseudo Train not created. Cars have moved. Please return to Yard Detail Gui and re-select cars.");
+    /** a box's button that clicks Return, which closes the window */
+    private static final Set<String> CLOSERS = Set.of(ConsistVerifyRules.CAR_MOVED + ".okYesRetry", ConsistVerifyRules.CARS_IN_CON + ".noAbort",
+            ConsistVerifyRules.CON_HAS_CARS + ".noAbort");
 
     /** the values the car move window passes in (VHYT12IW-PASSVALUE) */
     public record Pass(String yard, String track, int fromPosition, int toPosition, String userGroup, String terminal) {}
@@ -41,77 +50,45 @@ public class YardTrackingConsistVerifyService {
     public record State(List<Car> cars, String consist, String message, boolean verifyEnabled, boolean resetEnabled, Question question,
                         String notice, boolean closed) {}
 
-    private final ScreenBundle screens;
-    private final LegacyProgramService legacy;
-    private final Clock clock;
+    private final Backend backend;
     private final String terminal;
-    private final Map<String, String> titles = new HashMap<>(), texts = new HashMap<>(), onYes = new HashMap<>();
-    private final Set<String> closers = new java.util.HashSet<>();
 
-    public YardTrackingConsistVerifyService(ScreenBundle screens, LegacyProgramService legacy, Clock clock, String terminal) {
-        this.screens = screens;
-        this.legacy = legacy;
-        this.clock = clock;
+    public YardTrackingConsistVerifyService(LegacyProgramService legacy, String terminal) {
+        this.backend = new LegacyBackend(legacy);
         this.terminal = terminal;
-        JsonNode def = screens.screen(SCREEN);
-        if (def == null) throw new IllegalStateException("screen " + SCREEN + " not found");
-        for (JsonNode v : def.path("vars")) {
-            if (!v.path("type").asText().equals("MessagePrompter")) continue;
-            String n = v.path("name").asText().toUpperCase(Locale.ROOT);
-            titles.put(n, v.path("props").path("title").asText(""));
-            texts.put(n, v.path("props").path("messageString").asText(""));
-        }
-        for (JsonNode c : def.path("connections")) {
-            JsonNode a = c.path("a");
-            if (!c.path("m").asText().equals("connectEventToAction") || a.size() < 4) continue;
-            String from = a.get(0).path("id").asText().toUpperCase(Locale.ROOT), event = a.get(1).asText(), to = a.get(2).path("id").asText();
-            if (!titles.containsKey(from)) continue;
-            if (to.endsWith("__reference") && event.equals("okYesRetry")) onYes.put(from, to.substring(0, to.length() - 11));
-            // Yes or No that clicks Return closes the window (CAR-MOVED_widget's OK, the questions' No)
-            if (to.equals("screen.Push_Button2") && a.get(3).asText().equals("click")) closers.add(from + "." + event);
-        }
     }
 
     /** the window as it opens (VHYT12IS-INIT, VHYT12IS-LOAD-CARS) and after the opening questions answered */
     public State open(Pass pass, Map<String, String> answers) {
-        Run r = start(pass, answers);
-        return r.state();
+        return start(pass, answers).state();
     }
 
     /** Verify: VHYT12IS-VALID-CON with the train number typed (and the questions answered) */
     public State verify(Pass pass, String consist, Map<String, String> answers) {
         Run r = start(pass, answers);
-        if (r.stopped() || !r.enabled("VERIFY")) return r.state();         // the old Verify button is disabled: nothing happens
+        if (r.stopped() || !r.rules.verifyEnabled()) return r.state();       // the old Verify button is disabled: nothing happens
         String c = consist == null ? "" : consist.strip();
-        r.logic.store("VHYT12IW", "CON-NO", c);
         // Text2 also feeds CON-NO-X (the number the range check reads); text that is not a number leaves it 0
-        r.logic.store("VHYT12IW", "CON-NO-X", c.matches("\\d{1,3}") ? Integer.parseInt(c) : 0);
-        r.step("VHYT12IS-VALID-CON");
+        r.step(() -> r.rules.validCon(c, c.matches("\\d{1,3}") ? Integer.parseInt(c) : 0));
         return r.state();
     }
 
     /** Reset: VHYT12IS-RESET-CON (VHYT12E takes the cars off their train) */
     public State reset(Pass pass, Map<String, String> answers) {
         Run r = start(pass, answers);
-        if (r.stopped() || !r.enabled("RESET")) return r.state();          // the old Reset button is disabled: nothing happens
-        r.step("VHYT12IS-RESET-CON");
+        if (r.stopped() || !r.rules.resetEnabled()) return r.state();        // the old Reset button is disabled: nothing happens
+        r.step(r.rules::resetCon);
         return r.state();
     }
 
     private Run start(Pass pass, Map<String, String> answers) {
-        YardTrackingConsistVerifyLogic logic = new YardTrackingConsistVerifyLogic(screens, SCREEN, legacy, clock);
         String group = pass.userGroup() == null ? "" : pass.userGroup();
         String term = pass.terminal() == null || pass.terminal().isBlank() ? terminal : pass.terminal();
-        logic.signOn(group, term);
-        logic.store("VHYT12IW-PASSVALUE", "YRD-TRKG-YRD", nz(pass.yard()));
-        logic.store("VHYT12IW-PASSVALUE", "YRD-SUB-LOC", nz(pass.track()));
-        logic.store("VHYT12IW-PASSVALUE", "FROM-POS", pass.fromPosition());
-        logic.store("VHYT12IW-PASSVALUE", "TO-POS", pass.toPosition());
-        logic.store("VHYT12IW-PASSVALUE", "USER-GROUP", group);
-        logic.store("VHYT12IW-PASSVALUE", "TERM-LAST-UPD", term);
-        Run r = new Run(logic, answers == null ? Map.of() : answers);
-        r.step("VHYT12IS-INIT");
-        r.step("VHYT12IS-LOAD-CARS");
+        ConsistVerifyRules rules = new ConsistVerifyRules(backend, nz(pass.yard()), nz(pass.track()), pass.fromPosition(), pass.toPosition(), group,
+                term == null ? "" : term);
+        Run r = new Run(rules, answers == null ? Map.of() : answers);
+        r.step(rules::init);
+        r.step(rules::loadCars);
         return r;
     }
 
@@ -119,17 +96,16 @@ public class YardTrackingConsistVerifyService {
         return s == null ? "" : s.strip();
     }
 
-    /** one replay: runs groups, answers the prompters it opens with the answers given, stops at the first unanswered one */
-    private final class Run {
-        final YardTrackingConsistVerifyLogic logic;
+    /** one replay: runs groups, answers the boxes they open with the answers given, stops at the first unanswered one */
+    private static final class Run {
+        final ConsistVerifyRules rules;
         final Map<String, String> answers;
         Question question;
         String notice;
         boolean closed;
-        int seen;
 
-        Run(YardTrackingConsistVerifyLogic logic, Map<String, String> answers) {
-            this.logic = logic;
+        Run(ConsistVerifyRules rules, Map<String, String> answers) {
+            this.rules = rules;
             this.answers = answers;
         }
 
@@ -137,64 +113,35 @@ public class YardTrackingConsistVerifyService {
             return question != null || closed;
         }
 
-        void step(String group) {
+        void step(Supplier<List<String>> group) {
             if (stopped()) return;
-            logic.run(group);
-            while (seen < logic.prompted.size() && !stopped()) {
-                String box = logic.prompted.get(seen++).toUpperCase(Locale.ROOT);
-                String key = QUESTIONS.entrySet().stream().filter(e -> e.getValue().equalsIgnoreCase(box)).map(Map.Entry::getKey).findFirst().orElse(null);
+            for (String box : group.get()) {
+                if (stopped()) return;
+                String key = QUESTIONS.entrySet().stream().filter(e -> e.getValue().equals(box)).map(Map.Entry::getKey).findFirst().orElse(null);
                 if (key == null) {                                             // an OK box: its text, and Return when OK closes
-                    notice = text(box);
-                    if (closers.contains(box + ".okYesRetry")) closed = true;
+                    notice = TEXTS.getOrDefault(box, "");
+                    if (CLOSERS.contains(box + ".okYesRetry")) closed = true;
                     continue;
                 }
                 String a = answers.getOrDefault(key, "");
                 if (a.equalsIgnoreCase("yes")) {
-                    String fn = onYes.get(box);
-                    if (fn != null) step(fn);
+                    step(box.equals(ConsistVerifyRules.CARS_IN_CON) ? rules::validOrGroup : rules::verifyGroup);
                 } else if (a.equalsIgnoreCase("no")) {
-                    closed = closers.contains(box + ".noAbort");
+                    closed = CLOSERS.contains(box + ".noAbort");
                 } else {
-                    question = new Question(key, titles.getOrDefault(box, ""), text(box));
+                    question = new Question(key, TITLES.getOrDefault(box, ""), text(box));
                 }
             }
         }
 
-        /** a prompter's text: its own messageString, or the field the screen binds to it (PROMPT-MSG) */
         String text(String box) {
-            String own = texts.getOrDefault(box, "");
-            if (!own.isBlank()) return own;
-            for (JsonNode c : screens.screen(SCREEN).path("connections")) {
-                JsonNode a = c.path("a");
-                if (a.size() >= 4 && a.get(2).path("id").asText().equalsIgnoreCase(box) && a.get(3).asText().equals("messageString")) {
-                    String f = a.get(1).asText();
-                    return logic.text(a.get(0).path("id").asText(), f.endsWith(" data") ? f.substring(0, f.length() - 5) : f).strip();
-                }
-            }
-            return "";
+            return box.equals(ConsistVerifyRules.CON_HAS_CARS) ? rules.promptMessage() : TEXTS.getOrDefault(box, "");
         }
 
         State state() {
-            List<Car> cars = new ArrayList<>();
-            for (int k = 1; k <= 10; k++) {
-                String button = logic.text("VHYT12IW", "BUTTON-" + k).strip();
-                String con = logic.text("VHYT12IW", String.format("CON-%02d", k)).strip();
-                if (button.isEmpty() && logic.text("VHYT12IW", "CAR-NO-" + k).isEmpty()) continue;
-                cars.add(new Car(k, button, logic.text("VHYT12IW-COLOR", "CAR-" + k + "-COLOR"), con, logic.text("VHYT12IW-COLOR", "CON-" + k + "-COLOR"),
-                        logic.text("VHYT12IW", "CAR-" + k + "-CURR-LOC").strip(), logic.text("VHYT12IW", "HOME-YRD-" + k)));
-            }
-            return new State(cars, logic.text("VHYT12IW", "CON-NO"), logic.text("VHYT12IW-MSG", "FINAL-MESSAGE").strip(),
-                    enabled("VERIFY"), enabled("RESET"), question, notice, closed);
-        }
-
-        /** the last of the screen's ENABLE-x / DISABLE-x triggers written (the button starts enabled) */
-        boolean enabled(String what) {
-            boolean on = true;
-            for (String f : logic.fieldsWritten) {
-                if (f.endsWith(".ENABLE-" + what)) on = true;
-                else if (f.endsWith(".DISABLE-" + what)) on = false;
-            }
-            return on;
+            List<Car> cars = rules.cars().stream().map(c -> new Car(c.position(), c.car(), c.colour(), c.consist(), c.consistColour(), c.location(),
+                    c.homeYard())).toList();
+            return new State(cars, rules.consist(), rules.finalMessage(), rules.verifyEnabled(), rules.resetEnabled(), question, notice, closed);
         }
     }
 

@@ -1,9 +1,12 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.LegacyBackend;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
-import java.time.Clock;
+import com.bart.maris.rules.Backend;
+import com.bart.maris.rules.yardtracking.OverridesRules;
+import com.bart.maris.rules.yardtracking.OverridesRules.Box;
+import com.bart.maris.rules.yardtracking.OverridesRules.TimeList;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,50 +18,50 @@ import java.util.Map;
  * schedule (VHYT34A, VHYT34B), the make / break times (VHYT34C/D), the trains (VHYT34H) and their arrival times (VHYT34J),
  * what a train is scheduled for (VHYT34K, VHYT34L, VHYT34M), the single-train overrides (VHYT34N), and the two updates:
  * Make/Break Overrides (VHYT34F) and Single Train Override (VHYT34G). Every request opens the screen like the old
- * window (its opening groups call VHYT34B, which writes), applies the request and runs the screen's own statement groups
- * ({@link YardTrackingTrackScreenLogic}).
+ * window (its opening groups call VHYT34B, which writes), applies the request and runs the screen's rules
+ * ({@link OverridesRules}).
  */
 public class YardTrackingOverridesService {
-    static final String SCREEN = "VHYT34I";
-    /** the time lists: request name -> [time field in VHYT34IW, index field, the record its list reads, VHYT34D_CRIT's count of it] */
-    private static final Map<String, String[]> TIMES = new LinkedHashMap<>();
+    /** a time drop-down: its list and whether it is the TO time */
+    private record TimeChoice(TimeList list, boolean to) {}
+
+    /** the time lists by request name */
+    private static final Map<String, TimeChoice> TIMES = new LinkedHashMap<>();
 
     static {
-        TIMES.put("amMakeFrom", new String[] {"AM-MAKE-FROM-TIME", "AM-MAKE-FROM-IDX", "VHYT34D_DATA", "MA-CNT"});
-        TIMES.put("amMakeTo", new String[] {"AM-MAKE-TO-TIME", "AM-MAKE-TO-IDX", "VHYT34D_DATA", "MA-CNT"});
-        TIMES.put("amBreakFrom", new String[] {"AM-BREAK-FROM-TIME", "AM-BREAK-FROM-IDX", "VHYT34D_BA_DATA", "BA-CNT"});
-        TIMES.put("amBreakTo", new String[] {"AM-BREAK-TO-TIME", "AM-BREAK-TO-IDX", "VHYT34D_BA_DATA", "BA-CNT"});
-        TIMES.put("pmMakeFrom", new String[] {"PM-MAKE-FROM-TIME", "PM-MAKE-FROM-IDX", "VHYT34D_MP_DATA", "MP-CNT"});
-        TIMES.put("pmMakeTo", new String[] {"PM-MAKE-TO-TIME", "PM-MAKE-TO-IDX", "VHYT34D_MP_DATA", "MP-CNT"});
-        TIMES.put("pmBreakFrom", new String[] {"PM-BREAK-FROM-TIME", "PM-BREAK-FROM-IDX", "VHYT34D_BP_DATA", "BP-CNT"});
-        TIMES.put("pmBreakTo", new String[] {"PM-BREAK-TO-TIME", "PM-BREAK-TO-IDX", "VHYT34D_BP_DATA", "BP-CNT"});
+        TIMES.put("amMakeFrom", new TimeChoice(TimeList.AM_MAKE, false));
+        TIMES.put("amMakeTo", new TimeChoice(TimeList.AM_MAKE, true));
+        TIMES.put("amBreakFrom", new TimeChoice(TimeList.AM_BREAK, false));
+        TIMES.put("amBreakTo", new TimeChoice(TimeList.AM_BREAK, true));
+        TIMES.put("pmMakeFrom", new TimeChoice(TimeList.PM_MAKE, false));
+        TIMES.put("pmMakeTo", new TimeChoice(TimeList.PM_MAKE, true));
+        TIMES.put("pmBreakFrom", new TimeChoice(TimeList.PM_BREAK, false));
+        TIMES.put("pmBreakTo", new TimeChoice(TimeList.PM_BREAK, true));
     }
 
-    /** the check boxes: request name -> VHYT34IW field ("1" checked, "0" not) */
-    private static final Map<String, String> BOXES = new LinkedHashMap<>();
+    /** the check boxes by request name */
+    private static final Map<String, Box> BOXES = new LinkedHashMap<>();
 
     static {
-        BOXES.put("allCancel", "ALL-CANCEL");
-        BOXES.put("allReactivate", "ALL-RE-ACTIVATE");
-        BOXES.put("amMakeCancel", "AM-MAKE-CANCEL");
-        BOXES.put("amMakeReactivate", "AM-MAKE-RE");
-        BOXES.put("amBreakCancel", "AM-BREAK-CANCEL");
-        BOXES.put("amBreakReactivate", "AM-BREAK-RE");
-        BOXES.put("pmMakeCancel", "PM-MAKE-CANCEL");
-        BOXES.put("pmMakeReactivate", "PM-MAKE-RE");
-        BOXES.put("pmBreakCancel", "PM-BREAK-CANCEL");
-        BOXES.put("pmBreakReactivate", "PM-BREAK-RE");
+        BOXES.put("allCancel", Box.ALL_CANCEL);
+        BOXES.put("allReactivate", Box.ALL_REACTIVATE);
+        BOXES.put("amMakeCancel", Box.AM_MAKE_CANCEL);
+        BOXES.put("amMakeReactivate", Box.AM_MAKE_REACTIVATE);
+        BOXES.put("amBreakCancel", Box.AM_BREAK_CANCEL);
+        BOXES.put("amBreakReactivate", Box.AM_BREAK_REACTIVATE);
+        BOXES.put("pmMakeCancel", Box.PM_MAKE_CANCEL);
+        BOXES.put("pmMakeReactivate", Box.PM_MAKE_REACTIVATE);
+        BOXES.put("pmBreakCancel", Box.PM_BREAK_CANCEL);
+        BOXES.put("pmBreakReactivate", Box.PM_BREAK_REACTIVATE);
     }
 
-    private final ScreenBundle screens;
-    private final LegacyProgramService legacy;
-    private final Clock clock;
+    private static final List<String> STATUS_FIELDS = List.of("ALL-STAT", "AM-MAKE-STAT", "AM-BREAK-STAT", "PM-MAKE-STAT", "PM-BREAK-STAT");
+
+    private final Backend backend;
     private final String terminal;
 
-    public YardTrackingOverridesService(LegacyProgramService legacy, ScreenBundle screens, Clock clock, String terminal) {
-        this.screens = screens;
-        this.legacy = legacy;
-        this.clock = clock;
+    public YardTrackingOverridesService(LegacyProgramService legacy, String terminal) {
+        this.backend = new LegacyBackend(legacy);
         this.terminal = terminal == null ? "" : terminal;
     }
 
@@ -79,55 +82,25 @@ public class YardTrackingOverridesService {
 
     public record SingleOverride(String train, String arrival, boolean breakCancel, boolean makeCancel, boolean breakScheduled, boolean makeScheduled) {}
 
-    private YardTrackingTrackScreenLogic open(String yard, String date, String group) {
+    private OverridesRules open(String yard, String date, String group) {
         String y = yard == null ? "" : yard.strip().toUpperCase(Locale.ROOT);         // blank as the old window opened without one
-        YardTrackingTrackScreenLogic l = new YardTrackingTrackScreenLogic(screens, SCREEN, legacy, clock);
-        l.signOn(group == null ? "" : group, terminal);
-        l.store("VHYT34I-PASSVALUE", "YRD-TRK-YRD", y);
-        l.store("VHYT34I-PASSVALUE", "USER-GROUP", group == null ? "" : group);
-        for (String g : List.of("VHYT34I-INITIAL", "VHYT34I-REV-DATE", "VHYT34I-TIMES", "VHYT34I-SCHED-ADJ", "VHYT34I-TRAIN-DROP", "VHYT34I-LISTSINGLE")) l.run(g);
-        if (date != null && !date.isBlank() && !date.strip().equals(l.text("VHYT34IW", "REV-DATE-MMDDYYYY"))) {
-            l.store("VHYT34IW-DATES", "NEW-REV-DATE-MMDDYYYY", date.strip());   // Text5, then losing focus
-            l.run("VHYT34I-DATE-CHGED");
-        }
-        return l;
+        OverridesRules r = new OverridesRules(backend, y, group == null ? "" : group, terminal);
+        r.open();
+        if (date != null && !date.isBlank() && !date.strip().equals(r.revenueDate())) r.changeDate(date.strip());   // Text5, then losing focus
+        return r;
     }
 
-    /** a time list as the drop-down loads it (LOAD-TIMES): the record's first COUNT times */
-    private static List<String> times(YardTrackingTrackScreenLogic l, String[] f) {
-        long n = l.number("VHYT34D_CRIT", f[3]);
-        List<String> out = new ArrayList<>();
-        for (int i = 1; i <= n; i++) out.add(l.text(f[2], "TIME-OF-ARRIVAL", i).strip());
-        return out;
-    }
-
-    private static List<String> values(YardTrackingTrackScreenLogic l, String rec, String field) {
-        List<String> out = new ArrayList<>();
-        for (Map<String, Object> r : l.rows(rec)) {
-            String v = String.valueOf(r.getOrDefault(field, "")).strip();
-            if (!v.isEmpty()) out.add(v);
-        }
-        return out;
-    }
-
-    private State state(YardTrackingTrackScreenLogic l) {
+    private State state(OverridesRules r) {
         Map<String, List<String>> times = new LinkedHashMap<>();
-        TIMES.forEach((k, v) -> times.put(k, times(l, v)));
+        TIMES.forEach((k, v) -> times.put(k, r.times(v.list())));
         Map<String, String> statuses = new LinkedHashMap<>();
-        for (String f : List.of("ALL-STAT", "AM-MAKE-STAT", "AM-BREAK-STAT", "PM-MAKE-STAT", "PM-BREAK-STAT")) statuses.put(f, l.text("VHYT34IW", f));
+        List<String> st = r.statuses();
+        for (int i = 0; i < STATUS_FIELDS.size(); i++) statuses.put(STATUS_FIELDS.get(i), st.get(i));
         List<SingleTrain> single = new ArrayList<>();
-        long n = l.number("VHYT34IW-PROCESS", "SINGLE-TRAIN-CNT");
-        List<Map<String, Object>> rows = l.rows("VHYT34N_DATA");
-        for (int i = 0; i < Math.min(n, rows.size()); i++) {
-            Map<String, Object> r = rows.get(i);
-            single.add(new SingleTrain(s(r, "CON-NO-FROM"), s(r, "TIME-OF-ARRIVAL-FR"), s(r, "BREAK-SCHED"), s(r, "BREAK-CANCEL"), s(r, "MAKE-SCHED"), s(r, "MAKE-CANCEL")));
+        for (OverridesRules.SingleTrain s : r.singleTrains()) {
+            single.add(new SingleTrain(s.train(), s.arrival(), s.breakScheduled(), s.breakCancelled(), s.makeScheduled(), s.makeCancelled()));
         }
-        return new State(l.text("VHYT34I-PASSVALUE", "YRD-TRK-YRD"), l.text("VHYT34IW", "REV-DATE-MMDDYYYY"), l.text("VHYT34IW", "SCHED-CD"),
-                l.text("VHYT34I-MESSAGE", "MESSAGE"), times, statuses, values(l, "VHYT34H_DATA", "CON-NO"), single);
-    }
-
-    private static String s(Map<String, Object> r, String f) {
-        return String.valueOf(r.getOrDefault(f, "")).strip();
+        return new State(r.yard(), r.revenueDate(), r.schedule(), r.message(), times, statuses, r.trains(), single);
     }
 
     /** the window as it opens (for another revenue date when {@code date} differs from the screen's own) */
@@ -137,60 +110,49 @@ public class YardTrackingOverridesService {
 
     /** VHYT34I-OVERRIDES with the chosen times and boxes */
     public State overrides(String yard, String date, Overrides o, String group) {
-        YardTrackingTrackScreenLogic l = open(yard, date, group);
+        OverridesRules r = open(yard, date, group);
         Map<String, String> times = o == null || o.times() == null ? Map.of() : o.times();
         for (var e : times.entrySet()) {
-            String[] f = TIMES.get(e.getKey());
+            TimeChoice f = TIMES.get(e.getKey());
             if (f == null) throw new InvalidRequestException("Unknown time " + e.getKey() + ". Known: " + String.join(", ", TIMES.keySet()));
             String t = e.getValue() == null ? "" : e.getValue().strip();
-            List<String> list = times(l, f);
-            int idx = list.indexOf(t) + 1;
+            int idx = r.times(f.list()).indexOf(t) + 1;
             if (!t.isEmpty() && idx == 0) throw new InvalidRequestException("Time " + t + " is not one of the " + e.getKey() + " times.");
-            l.store("VHYT34IW", f[0], t);
-            l.store("VHYT34I-TIME-INDEX", f[1], idx);
+            r.chooseTime(f.list(), f.to(), t, idx);
         }
         Map<String, Boolean> boxes = o == null || o.boxes() == null ? Map.of() : o.boxes();
         for (var e : boxes.entrySet()) {
-            String f = BOXES.get(e.getKey());
-            if (f == null) throw new InvalidRequestException("Unknown choice " + e.getKey() + ". Known: " + String.join(", ", BOXES.keySet()));
-            l.store("VHYT34IW", f, Boolean.TRUE.equals(e.getValue()) ? "1" : "0");
+            Box b = BOXES.get(e.getKey());
+            if (b == null) throw new InvalidRequestException("Unknown choice " + e.getKey() + ". Known: " + String.join(", ", BOXES.keySet()));
+            r.check(b, Boolean.TRUE.equals(e.getValue()));
         }
-        l.run("VHYT34I-OVERRIDES");
-        return state(l);
+        r.makeBreakOverrides();
+        return state(r);
     }
 
     /** VHYT34I-TRAIN-SEL, and VHYT34I-SCHED-FOR for an arrival time */
     public TrainTimes train(String yard, String date, String train, String arrival, String group) {
-        YardTrackingTrackScreenLogic l = open(yard, date, group);
-        select(l, train, arrival);
-        return new TrainTimes(l.text("VHYT34IW", "CON-NO"), values(l, "VHYT34J_DATA", "TIME-OF-ARRIVAL"), l.text("VHYT34IW", "SCHEDULED-FOR"));
+        OverridesRules r = open(yard, date, group);
+        select(r, train, arrival);
+        return new TrainTimes(r.train(), r.arrivals(), r.scheduledFor());
     }
 
-    private static void select(YardTrackingTrackScreenLogic l, String train, String arrival) {
+    private static void select(OverridesRules r, String train, String arrival) {
         String t = train == null ? "" : train.strip();
-        if (!values(l, "VHYT34H_DATA", "CON-NO").contains(t)) throw new InvalidRequestException("Train " + t + " is not one of the listed trains.");
-        l.store("VHYT34IW", "CON-NO", t);
-        l.store("VHYT34J_CRIT", "CON-NO", t);
-        l.run("VHYT34I-TRAIN-SEL");
+        if (!r.trains().contains(t)) throw new InvalidRequestException("Train " + t + " is not one of the listed trains.");
+        r.selectTrain(t);
         if (arrival == null || arrival.isBlank()) return;
-        List<String> arrivals = values(l, "VHYT34J_DATA", "TIME-OF-ARRIVAL");
-        int idx = arrivals.indexOf(arrival.strip()) + 1;
+        int idx = r.arrivals().indexOf(arrival.strip()) + 1;
         if (idx == 0) throw new InvalidRequestException("Arrival " + arrival.strip() + " is not one of train " + t + "'s arrival times.");
-        l.store("VHYT34IW", "TIME-OF-ARRIVAL", arrival.strip());
-        l.store("VHYT34I-TIME-INDEX", "TIME-OF-ARRIVAL-IDX", idx);
-        l.run("VHYT34I-SCHED-FOR");
+        r.chooseArrival(arrival.strip(), idx);
     }
 
     /** VHYT34I-SINGLEOVER for a train, an arrival and its boxes */
     public State singleOverride(String yard, String date, SingleOverride o, String group) {
         if (o == null) throw new InvalidRequestException("A train and an arrival time are required.");
-        YardTrackingTrackScreenLogic l = open(yard, date, group);
-        select(l, o.train(), o.arrival());
-        l.store("VHYT34IW", "ST-BREAK-CANCEL", o.breakCancel() ? "1" : "0");
-        l.store("VHYT34IW", "ST-MAKE-CANCEL", o.makeCancel() ? "1" : "0");
-        l.store("VHYT34IW", "ST-BREAK-SCHED", o.breakScheduled() ? "1" : "0");
-        l.store("VHYT34IW", "ST-MAKE-SCHED", o.makeScheduled() ? "1" : "0");
-        l.run("VHYT34I-SINGLEOVER");
-        return state(l);
+        OverridesRules r = open(yard, date, group);
+        select(r, o.train(), o.arrival());
+        r.singleOverride(o.breakCancel(), o.makeCancel(), o.breakScheduled(), o.makeScheduled());
+        return state(r);
     }
 }

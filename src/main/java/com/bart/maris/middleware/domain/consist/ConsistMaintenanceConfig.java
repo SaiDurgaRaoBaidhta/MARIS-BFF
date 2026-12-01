@@ -22,7 +22,7 @@ public class ConsistMaintenanceConfig {
     }
 
     @Bean
-    ConsistCarLocationService consistCarLocationService(ConsistRuleScreens consistRuleScreens) {
-        return new ConsistCarLocationService(consistRuleScreens);
+    ConsistCarLocationService consistCarLocationService(LegacyProgramService legacy) {
+        return new ConsistCarLocationService(legacy);
     }
 }

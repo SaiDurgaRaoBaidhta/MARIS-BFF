@@ -78,7 +78,7 @@ class YardQueriesOutOfServiceParityTest {
         String oldYard = String.valueOf(p.lastSent("VHYT32A").get("VHYT32A_CRIT").get("yrdTrkgYrd"));
 
         p.clear();
-        YardQueriesOutOfService r = new YardQueriesOutOfServiceService(p.legacy(), Parity.bundle(), p.clock, TERMINAL)
+        YardQueriesOutOfService r = new YardQueriesOutOfServiceService(p.legacy(), p.clock, TERMINAL)
                 .report(oldYard, "2026-11-01", "2026-11-10", report == 7, p.user.groupId());
         for (String program : List.of("VHYT32A", "VHYT32B", "VHYT32C", "VHYT32D")) {
             List<Object> o = new ArrayList<>(), n = new ArrayList<>();
@@ -125,7 +125,7 @@ class YardQueriesOutOfServiceParityTest {
     @Test
     void aBadDateIsRefusedWithTheOldMessage() {
         Parity p = backend(CHANGES);
-        var svc = new YardQueriesOutOfServiceService(p.legacy(), Parity.bundle(), p.clock, TERMINAL);
+        var svc = new YardQueriesOutOfServiceService(p.legacy(), p.clock, TERMINAL);
         assertThatThrownBy(() -> svc.report("HY", "11/01/2026", "2026-11-10", false, "G"))
                 .isInstanceOf(InvalidRequestException.class).hasMessage(Parity.bundle().promptText("VHYT27I", "Message_Prompter1"));
         assertThat(p.sent).isEmpty();

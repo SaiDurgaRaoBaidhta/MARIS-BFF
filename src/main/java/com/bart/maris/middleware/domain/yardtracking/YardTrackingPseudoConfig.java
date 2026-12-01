@@ -25,7 +25,7 @@ public class YardTrackingPseudoConfig {
     }
 
     @Bean
-    YardTrackingConsistVerifyService yardTrackingConsistVerifyService(ScreenBundle screens, LegacyProgramService legacy, Clock clock, MarisProperties props) {
-        return new YardTrackingConsistVerifyService(screens, legacy, clock, props.engine().terminalId());
+    YardTrackingConsistVerifyService yardTrackingConsistVerifyService(LegacyProgramService legacy, MarisProperties props) {
+        return new YardTrackingConsistVerifyService(legacy, props.engine().terminalId());
     }
 }

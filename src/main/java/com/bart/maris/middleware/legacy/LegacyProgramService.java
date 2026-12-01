@@ -37,6 +37,11 @@ public class LegacyProgramService {
         return catalog.function(function).orElseThrow(() -> new UnknownProgramException(function));
     }
 
+    /** a record's layout by qualified name (e.g. MRSCommonCode.XDCONTROL) */
+    public RecordLayout layout(String qualifiedRecord) {
+        return catalog.record(qualifiedRecord);
+    }
+
     /**
      * @param inputs        parameter name (e.g. {@code MRS02A_CRIT}, case-insensitive) -> record values or a primitive.
      *                      Parameters that are not given are sent as empty records, like a fresh screen.

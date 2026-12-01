@@ -1,31 +1,26 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.LegacyBackend;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
+import com.bart.maris.rules.Backend;
+import com.bart.maris.rules.yardtracking.ShopActivityRules;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Shop activity for a day (old VHYT31I: yards VHYT31A, yard name VHYT31H, the working date VHYT31E, the cars and counts
  * VHYT31B) and the prints that go with it: VHYT23I (the shop activity report, VHYT23A, opened by VHYT31I's Print) and
- * VHYT22I (a car's history report, VHYT22A, opened by VHSV06I). The screens' own statement groups run on their records
- * ({@link YardTrackingTrackScreenLogic}); printers come from WS70A01. VHYT31B and VHYT31E write, so List is a POST.
+ * VHYT22I (a car's history report, VHYT22A, opened by VHSV06I). The rules are in {@link ShopActivityRules}; printers
+ * come from WS70A01. VHYT31B and VHYT31E write, so List is a POST.
  */
 public class YardTrackingShopActivityService {
-    static final String ACTIVITY = "VHYT31I", REPORT = "VHYT23I", CAR_REPORT = "VHYT22I";
-
-    private final ScreenBundle screens;
-    private final LegacyProgramService legacy;
+    private final Backend backend;
     private final Clock clock;
 
-    public YardTrackingShopActivityService(LegacyProgramService legacy, ScreenBundle screens, Clock clock) {
-        this.screens = screens;
-        this.legacy = legacy;
+    public YardTrackingShopActivityService(LegacyProgramService legacy, Clock clock) {
+        this.backend = new LegacyBackend(legacy);
         this.clock = clock;
     }
 
@@ -42,109 +37,64 @@ public class YardTrackingShopActivityService {
 
     public record Activity(String yard, String date, List<Car> cars, Totals totals, String message, boolean printable) {}
 
-    private YardTrackingTrackScreenLogic open(String yard) {
-        YardTrackingTrackScreenLogic l = new YardTrackingTrackScreenLogic(screens, ACTIVITY, legacy, clock);
-        l.store("VHYT31IW-PASSVALUE", "YRD-TRKG-YRD", yard == null ? "" : yard.strip().toUpperCase(Locale.ROOT));
-        l.run("VHYT31IS-INIT");
-        return l;
+    public record Printer(int index, String name, String description) {}
+
+    private ShopActivityRules open(String yard) {
+        ShopActivityRules r = new ShopActivityRules(backend, clock);
+        r.open(yard == null ? "" : yard.strip().toUpperCase(Locale.ROOT));
+        return r;
     }
 
-    private static List<Yard> yards(YardTrackingTrackScreenLogic l) {
-        List<Yard> out = new ArrayList<>();
-        for (Map<String, Object> r : l.rows("VHYT31A_DATA")) {                 // DATA_ROW's one field is the YARD group
-            Map<?, ?> yard = r.get("YARD") instanceof Map<?, ?> m ? m : Map.of();
-            String y = String.valueOf(yard.get("yrd") == null ? "" : yard.get("yrd")).strip();
-            if (!y.isEmpty()) out.add(new Yard(y, String.valueOf(yard.get("yrdDesc") == null ? "" : yard.get("yrdDesc")).strip()));
-        }
-        return out;
+    private static List<Yard> yards(ShopActivityRules r) {
+        return r.yards().stream().map(y -> new Yard(y.code(), y.name())).toList();
     }
 
     /** VHYT31IS-INIT, for the yard the opening screen passes (blank: the first yard VHYT31A lists) */
     public Options options(String yard) {
-        YardTrackingTrackScreenLogic l = open(yard);
-        return new Options(yards(l), l.text("VHYT31IW", "YRD-TRKG-YRD"), l.text("VHYT31IW", "YRD-DESC"), l.text("VHYT31IW", "WS-DATEX"), "");
+        ShopActivityRules r = open(yard);
+        return new Options(yards(r), r.yard(), r.yardDesc(), r.date(), "");
     }
 
     /** VHYT31IS-LIST2 for a yard (a VHYT31A yard, or ALL) and a date (MM-DD-YYYY or YYYY-MM-DD, as typed) */
     public Activity list(String yard, String date) {
         String y = yard == null ? "" : yard.strip().toUpperCase(Locale.ROOT);
         if (y.isEmpty()) throw new InvalidRequestException("Choose a yard.");
-        YardTrackingTrackScreenLogic l = open("");
-        Yard chosen = yards(l).stream().filter(x -> x.code().equals(y)).findFirst()
+        ShopActivityRules r = open("");
+        ShopActivityRules.Yard chosen = r.yards().stream().filter(x -> x.code().equals(y)).findFirst()
                 .orElseThrow(() -> new InvalidRequestException("Unknown yard " + y + ". Choose one of the listed yards."));
-        // the drop-down's selected item is the whole YARD group (code and name)
-        l.store("VHYT31IW", "YRD-TRKG-YRD", chosen.code());
-        l.store("VHYT31IW", "YRD-DESC", chosen.name());
-        if (date != null && !date.isBlank()) l.store("VHYT31IW", "WS-DATEX", date.strip());
-        l.store("VHYT31IW-TRIGGER", "DISABLE-PRINT", "");
-        l.store("VHYT31IW-TRIGGER", "ENABLE-PRINT", "");
-        l.run("VHYT31IS-LIST2");
-        List<Car> cars = new ArrayList<>();
-        long n = l.number("VHYT31IW-CNT", "ROW-CNT");
-        List<Map<String, Object>> rows = l.rows("VHYT31B_DATA");
-        for (int i = 0; i < Math.min(n, rows.size()); i++) {
-            Map<String, Object> r = rows.get(i);
-            // the group fields as the table shows them: the group's whole text (sub-fields at full width)
-            cars.add(new Car(l.text("VHYT31B_DATA", "CAR-INFO", i + 1).strip(), s(r, "DATE-AVAILABILITY"), s(r, "TIME-AVAILABILITY"), s(r, "VEH-STAT"), s(r, "YRD-SUB-LOC"),
-                    r.get("POSN-NO") instanceof Number num ? num.longValue() : 0, s(r, "DATE-IN-SHOP"), s(r, "TIME-IN-SHOP"),
-                    s(r, "DATE-OUT-SHOP"), s(r, "TIME-OUT-SHOP"), l.text("VHYT31B_DATA", "MOVE-REASON", i + 1).strip()));
-        }
-        Totals t = new Totals(l.number("VHYT31IW-TOT", "ARRIVAL-CNT"), l.number("VHYT31IW-TOT", "DEPART-CNT"), l.number("VHYT31IW-TOT", "RELEASE-CNT"),
-                l.number("VHYT31IW-TOT", "REMAIN-CNT"), l.number("VHYT31IW-TOT", "PRODUCT-CNT"), l.number("VHYT31IW-TOT", "PROD-GAIN-LOSS-CNT"),
-                l.number("VHYT31IW-TOT", "AVAIL-GAIN-LOSS-CNT"), l.number("VHYT31IW-TOT", "A400-CNT"), l.number("VHYT31IW-TOT", "REMAIN-CNT3"));
-        // Print is on unless the list disabled it (no data); ALL disables it and offers the report only (PRINT-REPORT-SW)
-        boolean printable = l.text("VHYT31IW-TRIGGER", "DISABLE-PRINT").isBlank() || !l.text("VHYT31IW-TRIGGER", "PRINT-REPORT-SW").isBlank();
-        return new Activity(chosen.code(), l.text("VHYT31IW", "WS-DATEX"), cars, t, l.text("VHYT31IW-MSG", "FINAL-MSG"), printable);
+        r.choose(chosen, date);
+        r.list();
+        List<Car> cars = r.cars().stream().map(c -> new Car(c.car(), c.availabilityDate(), c.availabilityTime(), c.status(), c.track(),
+                c.position(), c.inShopDate(), c.inShopTime(), c.outShopDate(), c.outShopTime(), c.moveReason())).toList();
+        ShopActivityRules.Totals t = r.totals();
+        return new Activity(chosen.code(), r.date(), cars, new Totals(t.arrivals(), t.departures(), t.releases(), t.remaining(), t.production(),
+                t.productionGainLoss(), t.availabilityGainLoss(), t.available0400(), t.remaining3()), r.message(), r.printable());
     }
-
-    private static String s(Map<String, Object> r, String f) {
-        return String.valueOf(r.getOrDefault(f, "")).strip();
-    }
-
-    public record Printer(int index, String name, String description) {}
 
     /** the printers a print window lists (WS70A01) */
     public List<Printer> printers() {
-        YardTrackingTrackScreenLogic l = new YardTrackingTrackScreenLogic(screens, REPORT, legacy, clock);
-        l.run("VHYT01IS-INIT-X");
-        List<Printer> out = new ArrayList<>();
-        int i = 0;
-        for (Map<String, Object> r : l.rows("WS70A01_DATA")) {
-            i++;
-            String name = String.valueOf(r.getOrDefault("VTAM-NAME", "")).strip();
-            if (!name.isEmpty()) out.add(new Printer(i, name, (String.valueOf(r.getOrDefault("PRTR-NAME", "")).strip() + " " + String.valueOf(r.getOrDefault("PRTR-LOC-DESC", "")).strip()).strip()));
-        }
-        return out;
+        return new ShopActivityRules(backend, clock).printerList().stream().map(p -> new Printer(p.index(), p.name(), p.description())).toList();
     }
 
     /** VHYT23IS-SUBMIT: the shop activity report for a yard and date on a printer (WS70A01 row, 1-based) */
     public String printActivity(String yard, String date, int printer) {
-        return print(REPORT, printer, Map.of("VHYT23IW-PASSVALUE", Map.of("YRD-TRKG-YRD", up(yard), "REPORT-DATE", date == null ? "" : date.strip())),
-                "VHYT23IS-SUBMIT", "VHYT23A_CRIT");
+        ShopActivityRules r = printWindow(printer);
+        return r.submitActivityReport(yard == null ? "" : yard.strip().toUpperCase(Locale.ROOT), date == null ? "" : date.strip());
     }
 
     /** VHYT24IS-SUBMIT (VHYT22I's Hard Copy): a car's history report on a printer */
     public String printCarHistory(String car, int printer) {
         String c = car == null ? "" : car.strip();
         if (c.isEmpty()) throw new InvalidRequestException("A car number is required.");
-        return print(CAR_REPORT, printer, Map.of("VHYT22IW-PASSVALUE", Map.of("CAR-NO", c)), "VHYT24IS-SUBMIT", "VHYT22A_CRIT");
+        return printWindow(printer).submitCarHistory(c);
     }
 
-    private static String up(String s) {
-        return s == null ? "" : s.strip().toUpperCase(Locale.ROOT);
-    }
-
-    /** opens the print window (its printers), picks the printer like a click on its row, sets what its opener passes, submits */
-    private String print(String screen, int printer, Map<String, Map<String, String>> passed, String submit, String crit) {
-        YardTrackingTrackScreenLogic l = new YardTrackingTrackScreenLogic(screens, screen, legacy, clock);
-        l.run("VHYT01IS-INIT-X");
-        int printers = l.rows("WS70A01_DATA").size();
+    /** opens the print window (its printers) and picks the printer like a click on its row */
+    private ShopActivityRules printWindow(int printer) {
+        ShopActivityRules r = new ShopActivityRules(backend, clock);
+        int printers = r.loadPrinters().size();
         if (printer < 1 || printer > printers) throw new InvalidRequestException("Choose one of the listed printers.");
-        l.store("VHDVS4IW-PASSVALUE", "PRT-IDX", printer);
-        l.run("VHDVS4IS-HARD-COPY");
-        passed.forEach((rec, fields) -> fields.forEach((f, v) -> l.store(rec, f, v)));
-        l.run(submit);
-        Map<String, Object> sent = new LinkedHashMap<>(l.get(crit));
-        return String.valueOf(sent.getOrDefault("reptType", "")).strip();
+        r.pickPrinter(printer);
+        return r;
     }
 }

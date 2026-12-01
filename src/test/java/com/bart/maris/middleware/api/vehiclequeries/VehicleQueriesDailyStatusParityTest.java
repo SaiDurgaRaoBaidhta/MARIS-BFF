@@ -50,7 +50,7 @@ class VehicleQueriesDailyStatusParityTest {
     }
 
     static VehicleQueriesDailyStatusService api(Parity p) {
-        return new VehicleQueriesDailyStatusService(Parity.bundle(), p.legacy(), p.messages(), new EglTexts(Parity.bundle()), Clock.systemDefaultZone());
+        return new VehicleQueriesDailyStatusService(p.legacy(), p.messages(), Clock.systemDefaultZone());
     }
 
     @SuppressWarnings("unchecked")

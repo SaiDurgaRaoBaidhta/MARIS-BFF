@@ -17,7 +17,7 @@ public class YardTrackingShopAdminConfig {
     }
 
     @Bean
-    YardTrackingShopMoveService yardTrackingShopMoveService(LegacyProgramService legacy, ScreenBundle screens, MarisProperties props) {
-        return new YardTrackingShopMoveService(legacy, screens, Clock.systemDefaultZone(), props.engine().terminalId());
+    YardTrackingShopMoveService yardTrackingShopMoveService(LegacyProgramService legacy, MarisProperties props) {
+        return new YardTrackingShopMoveService(legacy, props.engine().terminalId());
     }
 }

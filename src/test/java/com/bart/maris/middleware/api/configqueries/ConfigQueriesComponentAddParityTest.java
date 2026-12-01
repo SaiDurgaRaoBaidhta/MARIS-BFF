@@ -66,7 +66,7 @@ class ConfigQueriesComponentAddParityTest {
     }
 
     private ConfigQueriesComponentAddService api() {
-        return new ConfigQueriesComponentAddService(new ConfigQueriesRuleScreens(Parity.bundle(), p.legacy(), p.messages(), p.clock, TERMINAL));
+        return new ConfigQueriesComponentAddService(p.legacy(), p.clock, TERMINAL);
     }
 
     private Map<String, List<Map<String, Map<String, Object>>>> byProgram() {

@@ -20,11 +20,11 @@ public class YardTrackingMoveConfig {
     @Bean
     YardTrackingOrientationService yardTrackingOrientationService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens,
                                                                   Clock clock, MarisProperties props) {
-        return new YardTrackingOrientationService(legacy, messages, screens, clock, props.engine().terminalId());
+        return new YardTrackingOrientationService(legacy, messages, props.engine().terminalId());
     }
 
     @Bean
     YardTrackingYardPrintService yardTrackingYardPrintService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock) {
-        return new YardTrackingYardPrintService(legacy, messages, screens, clock);
+        return new YardTrackingYardPrintService(legacy, messages);
     }
 }

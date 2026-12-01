@@ -86,7 +86,7 @@ class YardTrackingMiscParityTest {
         String terminal = oldSent.stream().filter(e -> e.getKey().equals("VHYT54C")).map(e -> String.valueOf(e.getValue().get("VHYT54C_DATA").get("termLastUpd")))
                 .findFirst().orElse("");
         p.clear();
-        String message = new YardTrackingTrainsService(p.legacy(), Parity.bundle(), p.clock, terminal).forceClear(train, location, p.user.groupId());
+        String message = new YardTrackingTrainsService(p.legacy(), terminal).forceClear(train, location, p.user.groupId());
         assertThat(oldMessage).as("old message").isNotBlank();
         assertThat(message.strip()).isEqualTo(oldMessage);
         for (String pgm : List.of("VHYT54A", "VHYT54B", "VHYT54C")) assertThat(sent(p.sent, pgm)).as(pgm).isEqualTo(sent(oldSent, pgm));
@@ -131,7 +131,7 @@ class YardTrackingMiscParityTest {
         List<List<String>> oldRows = oldRows(s, "VHYT52I", "VAGen_Container_Details1");
         var oldSent = new ArrayList<>(p.sent);
         p.clear();
-        var svc = new YardTrackingTrainsService(p.legacy(), Parity.bundle(), p.clock, "");
+        var svc = new YardTrackingTrainsService(p.legacy(), "");
         String whichGui = String.valueOf(s.window(id).recordPart("VHYT52A-PASSVALUE").get("WHICH-GUI data")).strip();
         var r = svc.retrieve("CY", whichGui, null, row, p.user.groupId());
         assertThat(r.message().strip()).as("message").isEqualTo(oldMessage);
@@ -177,7 +177,7 @@ class YardTrackingMiscParityTest {
         for (String t : List.of("Text4", "Text5", "Text2", "Text31", "Text41", "Text51", "Text21", "Text7", "Text3")) oldTotals.add(value(s, "VHYT31I", t));
         List<List<String>> oldTable = oldRows(s, "VHYT31I", "VAGen_Container_Details_DATA-ROW");
         p.clear();
-        var a = new YardTrackingShopActivityService(p.legacy(), Parity.bundle(), p.clock).list(yard, date);
+        var a = new YardTrackingShopActivityService(p.legacy(), p.clock).list(yard, date);
         assertThat(a.message().strip()).isEqualTo(oldMessage);
         for (String pgm : List.of("VHYT31E", "VHYT31B")) assertThat(sent(p.sent, pgm)).as(pgm).isEqualTo(sent(oldSent, pgm));
         var t = a.totals();
@@ -208,7 +208,7 @@ class YardTrackingMiscParityTest {
             if (passed.isEmpty()) s.openRoot("VHYT31I", p.user);
             var oldSent = new ArrayList<>(p.sent);
             p.clear();
-            var o = new YardTrackingShopActivityService(p.legacy(), Parity.bundle(), p.clock).options(passed);
+            var o = new YardTrackingShopActivityService(p.legacy(), p.clock).options(passed);
             assertThat(o.yards()).extracting(YardTrackingShopActivityService.Yard::code).containsExactly("HY", "CY", "ALL");
             if (passed.isEmpty()) {
                 assertThat(o.yard()).isEqualTo("HY");
@@ -246,7 +246,7 @@ class YardTrackingMiscParityTest {
         s.event(id, List.of(), "Push_Button21", "clicked", null);
         var old = p.lastSent("VHYT23A");
         p.clear();
-        var svc = new YardTrackingShopActivityService(p.legacy(), Parity.bundle(), p.clock);
+        var svc = new YardTrackingShopActivityService(p.legacy(), p.clock);
         assertThat(svc.printers()).extracting(YardTrackingShopActivityService.Printer::name).containsExactly("PRT01", "PRT02");
         p.clear();
         svc.printActivity("CY", "11-14-2026", 2);
@@ -265,11 +265,11 @@ class YardTrackingMiscParityTest {
         s.event(id, List.of(), "Push_Button211", "clicked", null);
         var old = p.lastSent("VHYT22A");
         p.clear();
-        new YardTrackingShopActivityService(p.legacy(), Parity.bundle(), p.clock).printCarHistory("1101", 1);
+        new YardTrackingShopActivityService(p.legacy(), p.clock).printCarHistory("1101", 1);
         assertThat(old).as("old VHYT22A").isNotNull();
         assertThat(p.lastSent("VHYT22A").get("VHYT22A_CRIT")).isEqualTo(old.get("VHYT22A_CRIT"));
         try {
-            new YardTrackingShopActivityService(p.legacy(), Parity.bundle(), p.clock).printCarHistory("1101", 9);
+            new YardTrackingShopActivityService(p.legacy(), p.clock).printCarHistory("1101", 9);
             throw new AssertionError("a printer outside the list is refused");
         } catch (InvalidRequestException expected) { /* refused */ }
     }

@@ -75,7 +75,7 @@ class YardTrackingShopAdminParityTest {
     }
 
     static YardTrackingShopMoveService move(Parity p) {
-        return new YardTrackingShopMoveService(p.legacy(), Parity.bundle(), p.clock, TERMINAL);
+        return new YardTrackingShopMoveService(p.legacy(), TERMINAL);
     }
 
     @SuppressWarnings("unchecked")

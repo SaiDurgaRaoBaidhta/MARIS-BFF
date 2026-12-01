@@ -17,17 +17,17 @@ public class ConfigQueriesUpdatesConfig {
     }
 
     @Bean
-    ConfigQueriesComponentAddService configQueriesComponentAddService(ConfigQueriesRuleScreens configQueriesRuleScreens) {
-        return new ConfigQueriesComponentAddService(configQueriesRuleScreens);
+    ConfigQueriesComponentAddService configQueriesComponentAddService(LegacyProgramService legacy, Clock clock, MarisProperties props) {
+        return new ConfigQueriesComponentAddService(legacy, clock, props.engine().terminalId());
     }
 
     @Bean
-    ConfigQueriesTruckService configQueriesTruckService(ConfigQueriesRuleScreens configQueriesRuleScreens) {
-        return new ConfigQueriesTruckService(configQueriesRuleScreens);
+    ConfigQueriesTruckService configQueriesTruckService(LegacyProgramService legacy, MarisProperties props) {
+        return new ConfigQueriesTruckService(legacy, props.engine().terminalId());
     }
 
     @Bean
-    ConfigQueriesAxleService configQueriesAxleService(ConfigQueriesRuleScreens configQueriesRuleScreens) {
-        return new ConfigQueriesAxleService(configQueriesRuleScreens);
+    ConfigQueriesAxleService configQueriesAxleService(LegacyProgramService legacy, Clock clock, MarisProperties props) {
+        return new ConfigQueriesAxleService(legacy, clock, props.engine().terminalId());
     }
 }

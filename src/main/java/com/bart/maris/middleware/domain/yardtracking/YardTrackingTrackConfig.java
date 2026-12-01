@@ -30,6 +30,6 @@ public class YardTrackingTrackConfig {
 
     @Bean
     YardTrackingTrackFixOrderService yardTrackingTrackFixOrderService(LegacyProgramService legacy, ScreenBundle screens, Clock clock, MarisProperties props) {
-        return new YardTrackingTrackFixOrderService(legacy, screens, clock, props.engine().terminalId());
+        return new YardTrackingTrackFixOrderService(legacy, props.engine().terminalId());
     }
 }

@@ -200,7 +200,7 @@ class YardTrackingMoveParityTest {
     }
 
     static YardTrackingOrientationService orientation(Parity p) {
-        return new YardTrackingOrientationService(p.legacy(), p.messages(), Parity.bundle(), p.clock, TERMINAL);
+        return new YardTrackingOrientationService(p.legacy(), p.messages(), TERMINAL);
     }
 
     /** VHYT13I as VHYT11I opens it for position 3 (car 1103) */
@@ -263,7 +263,7 @@ class YardTrackingMoveParityTest {
             var oldCalls = new ArrayList<>(p.sent);
             assertThat(oldCalls).as("old print for " + yard).isNotEmpty();
             p.clear();
-            YardTrackingYardPrintService svc = new YardTrackingYardPrintService(p.legacy(), p.messages(), Parity.bundle(), p.clock);
+            YardTrackingYardPrintService svc = new YardTrackingYardPrintService(p.legacy(), p.messages());
             assertThat(svc.options(yard).printers()).extracting(YardTrackingMove.Printer::name).containsExactly("DUBLNHP1", "LKS11HP1");
             p.clear();
             svc.print(yard, "LKS11HP1");

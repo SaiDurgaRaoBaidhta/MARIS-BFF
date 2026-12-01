@@ -19,7 +19,7 @@ public class VehicleQueriesConsistLogConfig {
     }
 
     @Bean
-    VehicleQueriesDailyStatusService vehicleQueriesDailyStatusService(ScreenBundle screens, LegacyProgramService legacy, MessageResolver messages, Clock clock) {
-        return new VehicleQueriesDailyStatusService(screens, legacy, messages, new EglTexts(screens), clock);
+    VehicleQueriesDailyStatusService vehicleQueriesDailyStatusService(LegacyProgramService legacy, MessageResolver messages, Clock clock) {
+        return new VehicleQueriesDailyStatusService(legacy, messages, clock);
     }
 }

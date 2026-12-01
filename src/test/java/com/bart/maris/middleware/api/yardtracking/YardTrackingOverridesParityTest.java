@@ -49,7 +49,7 @@ class YardTrackingOverridesParityTest {
     static final String TERMINAL = "MARIS-UI";
 
     static YardTrackingOverridesService api(Parity p) {
-        return new YardTrackingOverridesService(p.legacy(), Parity.bundle(), p.clock, TERMINAL);
+        return new YardTrackingOverridesService(p.legacy(), TERMINAL);
     }
 
     @SuppressWarnings("unchecked")

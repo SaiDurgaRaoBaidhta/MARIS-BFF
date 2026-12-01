@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.yardqueries;
 
 import com.bart.maris.middleware.config.MarisProperties;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -11,12 +10,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class YardQueriesYardLocationConfig {
     @Bean
-    YardQueriesYardLocationService yardQueriesYardLocationService(LegacyProgramService legacy, ScreenBundle screens, Clock clock, MarisProperties props) {
-        return new YardQueriesYardLocationService(legacy, screens, clock, props.engine().terminalId());
+    YardQueriesYardLocationService yardQueriesYardLocationService(LegacyProgramService legacy, Clock clock, MarisProperties props) {
+        return new YardQueriesYardLocationService(legacy, clock, props.engine().terminalId());
     }
 
     @Bean
-    YardQueriesOutOfServiceService yardQueriesOutOfServiceService(LegacyProgramService legacy, ScreenBundle screens, Clock clock, MarisProperties props) {
-        return new YardQueriesOutOfServiceService(legacy, screens, clock, props.engine().terminalId());
+    YardQueriesOutOfServiceService yardQueriesOutOfServiceService(LegacyProgramService legacy, Clock clock, MarisProperties props) {
+        return new YardQueriesOutOfServiceService(legacy, clock, props.engine().terminalId());
     }
 }

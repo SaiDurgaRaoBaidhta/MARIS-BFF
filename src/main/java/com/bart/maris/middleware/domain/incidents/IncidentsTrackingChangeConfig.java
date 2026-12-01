@@ -25,6 +25,6 @@ public class IncidentsTrackingChangeConfig {
     @Bean
     IncidentsTrackingChangeService incidentsTrackingChangeService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock,
                                                                   ScreenEngine engine) {
-        return new IncidentsTrackingChangeService(screens, legacy, messages, new EglTexts(screens), clock, engine.terminalId(), VHCI02I_WRITERS);
+        return new IncidentsTrackingChangeService(legacy, messages, new EglTexts(screens), clock, engine.terminalId(), VHCI02I_WRITERS);
     }
 }

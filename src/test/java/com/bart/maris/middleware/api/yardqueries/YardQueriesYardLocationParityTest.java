@@ -119,7 +119,7 @@ class YardQueriesYardLocationParityTest {
     }
 
     static YardQueriesYardLocationService api(Parity p) {
-        return new YardQueriesYardLocationService(p.legacy(), Parity.bundle(), p.clock, TERMINAL);
+        return new YardQueriesYardLocationService(p.legacy(), p.clock, TERMINAL);
     }
 
     /** the same report from both sides; the yard is the one the old window actually sent (see the class comment of the shop status test) */

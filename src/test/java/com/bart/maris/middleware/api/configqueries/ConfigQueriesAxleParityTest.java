@@ -72,7 +72,7 @@ class ConfigQueriesAxleParityTest {
     }
 
     private ConfigQueriesAxleService api() {
-        return new ConfigQueriesAxleService(new ConfigQueriesRuleScreens(Parity.bundle(), p.legacy(), p.messages(), p.clock, TERMINAL));
+        return new ConfigQueriesAxleService(p.legacy(), p.clock, TERMINAL);
     }
 
     private Map<String, List<Map<String, Map<String, Object>>>> byProgram() {

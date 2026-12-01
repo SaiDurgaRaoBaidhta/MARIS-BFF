@@ -62,7 +62,7 @@ class ConsistCarLocationParityTest {
         String oldMessage = ConsistRulesOld.field(s, SCREEN, "VHCY01W-MSG", "MSG");
         var oldSent = ConsistRulesOld.byProgram(p.sent);
         p.clear();
-        var move = new ConsistCarLocationService(ConsistRulesOld.screens(p)).move(p.user.groupId(), "1101", location);
+        var move = new ConsistCarLocationService(p.legacy()).move(p.user.groupId(), "1101", location);
         assertThat(ConsistRulesOld.byProgram(p.sent)).isEqualTo(oldSent);
         assertThat(move.message().strip()).isEqualTo(oldMessage);
     }
@@ -74,7 +74,7 @@ class ConsistCarLocationParityTest {
         ScreenSession s = ConsistRulesOld.old(p, SCREEN, List.of(Step.type("CarText", "1101"), Step.leave("CarText")), Map.of());
         var oldSent = ConsistRulesOld.byProgram(p.sent);
         p.clear();
-        var car = new ConsistCarLocationService(ConsistRulesOld.screens(p)).car(p.user.groupId(), "1101");
+        var car = new ConsistCarLocationService(p.legacy()).car(p.user.groupId(), "1101");
         assertThat(ConsistRulesOld.byProgram(p.sent)).isEqualTo(oldSent);
         assertThat(car.message()).isEqualTo(ConsistRulesOld.value(s, SCREEN, "txtMsg"));
         assertThat(car.currentLocation()).isEqualTo(ConsistRulesOld.value(s, SCREEN, "CurLoc"));

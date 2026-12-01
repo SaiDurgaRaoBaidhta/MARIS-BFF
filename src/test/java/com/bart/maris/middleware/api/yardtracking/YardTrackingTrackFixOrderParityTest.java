@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 /** Fix the order of cars (old VHYT14I), opened by Fix Order on the track window, against the old screens run by the engine. */
 class YardTrackingTrackFixOrderParityTest {
     static YardTrackingTrackFixOrderService api(Parity p) {
-        return new YardTrackingTrackFixOrderService(p.legacy(), Parity.bundle(), p.clock, YardTrackingTrackParityTest.TERMINAL);
+        return new YardTrackingTrackFixOrderService(p.legacy(), YardTrackingTrackParityTest.TERMINAL);
     }
 
     /** the track window, position 4 clicked, Fix Order: the fix window */
