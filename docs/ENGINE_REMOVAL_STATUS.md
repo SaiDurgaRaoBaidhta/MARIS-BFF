@@ -35,8 +35,9 @@ Inventory taken 2026-11-30 from `maris-middleware/src/main/java/.../domain`.
 | yardtracking | VHYT03I | YardTrackingShopMoveService (done); YardTrackingShopAdminService map clicks (VHYT10I/VHYT95I) still engine | YardTrackingTrackScreenLogic | **done** (ShopMoveRules); shop admin pending |
 | yardtracking | VHYT08I | YardTrackingTrackService | YardTrackingTrackScreenLogic | pending |
 | yardtracking | VHYT11I | YardTrackingHaywardService, YardTrackingMoveService | YardTrackingTrackScreenLogic / MoveScreenLogic | pending |
-| incidents | VHCI02I | IncidentsTrackingChangeService | IncidentsScreenLogic | pending |
-| consist | VHMT01I, VHCC01I, VHCT01I, VHSC01I, VHTS01I, VHCM01I | ConsistMaintenanceService | ConsistRuleRunner | pending |
+| incidents | VHCI02I | IncidentsTrackingChangeService | IncidentsScreenLogic | **done** (rules/incidents: TrackingChangeRules + 5 group classes) |
+| consist | VHTS01I | ConsistMaintenanceService (swap) | ConsistRuleRunner | **done** (SwapRules) |
+| consist | VHMT01I, VHCC01I, VHCT01I, VHSC01I, VHCM01I | ConsistMaintenanceService | ConsistRuleRunner | pending |
 | consist | VHTR01I | ConsistReconfigureService | ConsistScreenLogic | pending |
 | consist | VHLT01I | ConsistLayUpService | ConsistScreenLogic | pending |
 

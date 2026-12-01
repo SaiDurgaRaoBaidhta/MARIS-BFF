@@ -106,7 +106,7 @@ class ConsistMaintenanceParityTest {
         String oldMessage = ConsistRulesOld.value(s, c.screen(), c.message());
         var oldSent = ConsistRulesOld.byProgram(p.sent);
         p.clear();
-        var r = c.api().apply(new ConsistMaintenanceService(ConsistRulesOld.screens(p)));
+        var r = c.api().apply(ConsistRulesOld.service(p));
         assertThat(ConsistRulesOld.byProgram(p.sent)).as(name + " records sent").isEqualTo(oldSent);
         assertThat(r.question()).as(name + " question").isNull();
         assertThat(r.message().strip()).as(name + " message").isEqualTo(oldMessage);

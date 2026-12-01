@@ -4,13 +4,20 @@ import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.Question;
 import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.Step;
 import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.View;
+import com.bart.maris.middleware.domain.common.LegacyBackend;
+import com.bart.maris.middleware.legacy.LegacyProgramService;
+import com.bart.maris.rules.Backend;
+import com.bart.maris.rules.consist.Calls;
+import com.bart.maris.rules.consist.SwapRules;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The consist maintenance screens, each run with its own rules by {@link ConsistRuleRunner}:
+ * The consist maintenance screens. Train swap runs on its Java rules ({@link SwapRules}); the others still run the old
+ * screen's own rules with {@link ConsistRuleRunner}:
  * <ul>
  * <li>make train (old VHMT01I): the consist checked when it is typed (VHMT01IS-YT-CON), Create (VHMT011..016);</li>
  * <li>combine trains (VHCM01I): the trains listed (VHC01IS-COM-TRAIN, VHCM01IS-LIST), Combine (VHCM011..018);</li>
@@ -61,7 +68,6 @@ public final class ConsistMaintenanceService {
                     "location", list("Text262", "Text26", "Text27", "Text28", "Text29", "Text30", "Text31", "Text32", "Text33", "Text34"),
                     "orientation", list("Text51", "Text52", "Text53", "Text54", "Text55", "Text56", "Text57", "Text58", "Text59", "Text510"),
                     "error", list("Text251", "Text261", "Text271", "Text281", "Text291", "Text301", "Text311", "Text321", "Text331", "Text341")));
-    static final Spec SWAP = new Spec("VHTS01I", "Text3", fields("from", "txtFrom", "to", "txtTo"), Map.of());
     static final Spec SPLIT = new Spec("VHSC01I", "txtFooter", fields("consist", "txtConNo", "dash", "txtDashNo", "time", "txtTimeInService",
             "leftConsist", "txtLeftCon", "rightConsist", "txtRightCon", "splitTime", "txtSplitTime", "splitLocation", "txtSplitLocation"),
             columnsOf("left", numbered("txtLeftCon", 10), "right", numbered("txtRightCon", 10)));
@@ -76,9 +82,16 @@ public final class ConsistMaintenanceService {
     }
 
     private final ConsistRuleScreens screens;
+    private final Backend backend;
+    private final Clock clock;
+    private final String terminal;
 
-    public ConsistMaintenanceService(ConsistRuleScreens screens) {
+    /** {@code terminal}: the terminal id the old screens were signed on with (maris.engine.terminal-id) */
+    public ConsistMaintenanceService(ConsistRuleScreens screens, LegacyProgramService legacy, Clock clock, String terminal) {
         this.screens = screens;
+        this.backend = new LegacyBackend(legacy);
+        this.clock = clock;
+        this.terminal = terminal;
     }
 
     // ---- the screens ---------------------------------------------------------------------------------------------
@@ -149,14 +162,15 @@ public final class ConsistMaintenanceService {
     /** VHTS01I: each from/to pair added to the swap list (Swap Consists), then Update */
     public Result swap(String group, List<List<String>> pairs, boolean update, Map<String, Boolean> answers) {
         if (pairs == null || pairs.isEmpty()) throw new InvalidRequestException("At least one from / to consist pair is required.");
-        List<Step> s = new ArrayList<>();
+        SwapRules r = new SwapRules(new Calls(backend), clock, group == null ? "" : group, terminal);
+        r.open();
         for (List<String> p : pairs) {
-            s.add(Step.type("txtFrom", p.isEmpty() ? "" : text(p.get(0))));
-            s.add(Step.type("txtTo", p.size() < 2 ? "" : text(p.get(1))));
-            s.add(Step.press("pbtSwap"));
+            r.typeFrom(p.isEmpty() ? "" : text(p.get(0)));
+            r.typeTo(p.size() < 2 ? "" : text(p.get(1)));
+            r.swap();
         }
-        if (update) s.add(Step.press("pbtUpdate"));
-        return run(SWAP, group, s, answers);
+        if (update) r.update();
+        return new Result(r.message(), List.of(), null, fields("from", r.from(), "to", r.to()), List.of(), r.swaps());
     }
 
     /** VHSC01I: the consist typed (VHSC01IS-ORG-CON): its cars */
@@ -221,7 +235,6 @@ public final class ConsistMaintenanceService {
             }
             if (any) { row.put("position", String.valueOf(i + 1)); cars.add(row); }
         }
-        List<Map<String, String>> swaps = spec == SWAP ? logic.rows("VHTS01IW-CON-LIST", "DATA-RECORD") : List.of();
-        return new Result(v.field(spec.message()), v.notices(), v.question(), f, cars, swaps);
+        return new Result(v.field(spec.message()), v.notices(), v.question(), f, cars, List.of());
     }
 }

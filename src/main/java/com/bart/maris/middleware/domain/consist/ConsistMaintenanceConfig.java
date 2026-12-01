@@ -17,8 +17,9 @@ public class ConsistMaintenanceConfig {
     }
 
     @Bean
-    ConsistMaintenanceService consistMaintenanceService(ConsistRuleScreens consistRuleScreens) {
-        return new ConsistMaintenanceService(consistRuleScreens);
+    ConsistMaintenanceService consistMaintenanceService(ConsistRuleScreens consistRuleScreens, LegacyProgramService legacy, Clock clock,
+                                                        MarisProperties props) {
+        return new ConsistMaintenanceService(consistRuleScreens, legacy, clock, props.engine().terminalId());
     }
 
     @Bean
