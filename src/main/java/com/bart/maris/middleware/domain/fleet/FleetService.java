@@ -28,6 +28,13 @@ public class FleetService {
     static final int MAX_ROWS = 500;
     /** URC 100: no rows (SQL "not found"). */
     static final int NOT_FOUND = 100;
+    /**
+     * Marks the old maps draw before the car number: the left mark of each pair in MRS_CAR_TYPE
+     * (v/V, {/}, (/), O/o, </>, b/B, l/L, m/M). Any other mark goes after the number.
+     * shortcut: VHSW01A does not return the car type's left mark, so a car whose own mark is the other side's
+     * (1 car of 1,136 in the BART copy) is placed by the table above; upgrade by reading MRS_CAR_TYPE.
+     */
+    static final String LEFT_MARKS = "v{(O<blm";
 
     private final LegacyProgramService legacy;
     private final MessageResolver messages;
@@ -74,12 +81,19 @@ public class FleetService {
             if (places.get(at) != null) at = places.size();          // two cars on one position: keep both
             if (at == places.size()) places.add(null);
             String home = s(row.get("homeYrd"));
-            places.set(at, new Fleet.Car(car, uiCode.getOrDefault(home, home), s(row.get("vehStat")), "",
-                    s(row.get("moveReasonCd")), s(row.get("conNo"))));
+            String mark = s(row.get("vagenOrientation"));
+            places.set(at, new Fleet.Car(label(car, mark), uiCode.getOrDefault(home, home), s(row.get("vehStat")), "",
+                    s(row.get("moveReasonCd")), s(row.get("conNo")), mark));
         }
         List<Fleet.Track> result = new ArrayList<>();
         byTrack.forEach((id, cars) -> result.add(new Fleet.Track(id, cars.size(), cars)));
         return result;
+    }
+
+    /** the car number with its orientation mark, as the old maps show it: "v4565", "4117V", "{3011", "3244}" */
+    static String label(String car, String mark) {
+        if (mark.isEmpty()) return car;
+        return LEFT_MARKS.contains(mark) ? mark + car : car + mark;
     }
 
     private static String s(Object o) {

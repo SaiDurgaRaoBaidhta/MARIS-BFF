@@ -169,9 +169,9 @@ class MiddlewareApiTest {
             if (!yard.equals("HY")) return new FakeLegacyBackend.Reply(Map.of("XDCONTROL", Map.of("urc", 100)), "00000000");
             return new FakeLegacyBackend.Reply(Map.of(
                     "VHSW01A_DATA", Map.of("dataRow", java.util.List.of(
-                            Map.of("carNo", "1234", "conNo", "197", "yrdSubLoc", "ST-01", "posnNo", 1, "vehStat", "GO", "homeYrd", "HY"),
+                            Map.of("carNo", "1234", "conNo", "197", "yrdSubLoc", "ST-01", "posnNo", 1, "vehStat", "GO", "homeYrd", "HY", "vagenOrientation", "v"),
                             Map.of("carNo", "1500", "yrdSubLoc", "ST-01", "posnNo", 3, "vehStat", "NO GO", "homeYrd", "SVB", "moveReasonCd", "AB"),
-                            Map.of("carNo", "3001", "yrdSubLoc", "ST-02", "posnNo", 1, "vehStat", "PM", "homeYrd", "CY"))),
+                            Map.of("carNo", "3001", "yrdSubLoc", "ST-02", "posnNo", 1, "vehStat", "PM", "homeYrd", "CY", "vagenOrientation", "}"))),
                     "XDCONTROL", Map.of("urc", 0, "urowcnt", 3)), "00000000");
         });
         browser.signon("BRIGHTCO", "MARIS1");
@@ -184,7 +184,10 @@ class MiddlewareApiTest {
         JsonNode st1 = f.at("/fleet/HY/0");
         assertThat(st1.get("id").asText()).isEqualTo("ST-01");
         assertThat(st1.get("cap").asInt()).isEqualTo(3);
-        assertThat(st1.at("/cars/0/car").asText()).isEqualTo("1234");
+        assertThat(st1.at("/cars/0/car").asText()).isEqualTo("v1234");                // left mark goes before the number
+        assertThat(st1.at("/cars/0/orientation").asText()).isEqualTo("v");
+        assertThat(st1.at("/cars/2/car").asText()).isEqualTo("1500");                 // no mark: plain number
+        assertThat(f.at("/fleet/HY/1/cars/0/car").asText()).isEqualTo("3001}");       // right mark goes after
         assertThat(st1.at("/cars/0/consist").asText()).isEqualTo("197");
         assertThat(st1.at("/cars/1").isNull()).isTrue();                    // empty place
         assertThat(st1.at("/cars/2/home").asText()).isEqualTo("BS");        // SVB -> the UI's code

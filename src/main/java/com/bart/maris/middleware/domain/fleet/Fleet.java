@@ -23,6 +23,8 @@ public record Fleet(Map<String, Yard> yards, List<String> mapYards, Map<String, 
      * @param from    not in MARIS's yard tracking data; always empty
      * @param reason  move reason code (MRS_YRD_TRKG.MOVE_REASON_CD)
      * @param consist consist number (MRS_YRD_TRKG.CON_NO)
+     * @param orientation the car's orientation mark (MRS_VEH.ORIENTATION), blank when it has none
+     *                    ({@code car} is the car number with this mark on the side the old maps put it)
      */
-    public record Car(String car, String home, String stat, String from, String reason, String consist) {}
+    public record Car(String car, String home, String stat, String from, String reason, String consist, String orientation) {}
 }
