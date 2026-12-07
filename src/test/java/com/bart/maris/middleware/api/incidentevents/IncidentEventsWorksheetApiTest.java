@@ -131,4 +131,16 @@ class IncidentEventsWorksheetApiTest extends ApiTestBase {
         assertThat(a.body().get("message").asText()).isEqualTo(TEXTS.assigned("VHIE07IS-LOOKUP", PKG, "MSG", "INCIDENTS"));
         assertThat(get(BASE + "/symptom-history/0120", null).body().get("days").asInt()).isEqualTo(90);
     }
+
+    @Test
+    void printSendsTheWorksheetReportForTheRevenueDate() throws Exception {
+        lists();
+        backend().on("VHIE02B", in -> { sent.set(in.get("VHIE02B_CRIT")); return reply(0, 0, Map.of()); });
+        Answer a = post(BASE + "/print", Map.of("printer", "DUBLNHP1"));
+        assertThat(a.status()).isEqualTo(200);
+        assertThat(a.body().get("message").asText()).isNotBlank();
+        assertThat(sent.get()).containsEntry("reptType", "VHIE03I").containsEntry("reptCd", "DUBLNHP1")
+                .containsEntry("dateReptFrom", "11-12-2026").containsEntry("dateReptTo", "11-12-2026");
+        assertThat(post(BASE + "/print", Map.of("printer", " ")).status()).isEqualTo(400);
+    }
 }

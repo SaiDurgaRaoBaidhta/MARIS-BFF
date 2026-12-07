@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
+import com.bart.maris.middleware.domain.incidentevents.IncidentEventsService;
 import com.bart.maris.middleware.domain.incidentevents.IncidentEventsWorksheetService;
 import com.bart.maris.middleware.engine.screen.ScreenSession;
 import com.bart.maris.middleware.support.Parity;
@@ -356,5 +357,33 @@ class IncidentEventsWorksheetParityTest {
             compared.add(c[0] + "/" + c[1] + ": " + oldOrder + " " + oldMsg);
         }
         assertThat(compared).hasSize(FILINGS.length);
+    }
+
+    /**
+     * Print (VHIE03IS-PRINT -> printer window VHIE02I -> Submit, program VHIE02B): the old screen sends report "VHIE03I"
+     * and, as both dates, the revenue date it opened with, even after another day was listed.
+     */
+    @Test
+    void worksheetPrintMatchesTheOldScreen() {
+        for (String day : List.of("11-12-2026", "11-10-2026")) {
+            Parity p = full();
+            p.on("WS70A01", in -> Map.of("XDCONTROL", Map.of("urc", 0, "urowcnt", 2), "WS70A01_DATA", Map.of("dataRow", List.of(
+                    Map.of("prtrName", "P1", "vtamName", "DUBLNHP1", "prtrLocDesc", "DUBLIN TMZ"),
+                    Map.of("prtrName", "P2", "vtamName", "HAYWDHP2", "prtrLocDesc", "HAYWARD SHOP")))));
+            p.on("VHIE02B", in -> Map.of("XDCONTROL", Map.of("urc", 0)));
+            ScreenSession s = listed(p, day);
+            s.event(id(s, "VHIE03I"), List.of(), "Push_Button2", "clicked", null);           // Print: the printer window
+            String w = id(s, "VHIE02I");
+            assertThat(w).as("the printer window opens").isNotNull();
+            s.event(w, List.of(), "Container_Details1", "select", 2);
+            s.event(w, List.of(), "Push_Button2", "clicked", null);                         // Submit
+            var old = records(p, "VHIE02B");
+            assertThat(old).as(day + ": the old Submit calls VHIE02B").isNotNull();
+
+            p.clear();
+            String msg = new IncidentEventsService(p.legacy(), p.messages(), new EglTexts(Parity.bundle()), p.clock).printWorksheet("HAYWDHP2");
+            assertThat(records(p, "VHIE02B")).as(day).isEqualTo(old);
+            assertThat(msg).isNotBlank();
+        }
     }
 }
