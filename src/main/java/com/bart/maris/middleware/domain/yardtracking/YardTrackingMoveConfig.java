@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
 import com.bart.maris.middleware.config.MarisProperties;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -12,19 +11,18 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class YardTrackingMoveConfig {
     @Bean
-    YardTrackingMoveService yardTrackingMoveService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock,
-                                                    MarisProperties props) {
-        return new YardTrackingMoveService(legacy, messages, screens, clock, props.engine().terminalId());
+    YardTrackingMoveService yardTrackingMoveService(LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
+        return new YardTrackingMoveService(legacy, messages, props.engine().terminalId());
     }
 
     @Bean
-    YardTrackingOrientationService yardTrackingOrientationService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens,
+    YardTrackingOrientationService yardTrackingOrientationService(LegacyProgramService legacy, MessageResolver messages,
                                                                   Clock clock, MarisProperties props) {
         return new YardTrackingOrientationService(legacy, messages, props.engine().terminalId());
     }
 
     @Bean
-    YardTrackingYardPrintService yardTrackingYardPrintService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock) {
+    YardTrackingYardPrintService yardTrackingYardPrintService(LegacyProgramService legacy, MessageResolver messages, Clock clock) {
         return new YardTrackingYardPrintService(legacy, messages);
     }
 }

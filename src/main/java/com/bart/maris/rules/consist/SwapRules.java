@@ -129,24 +129,7 @@ public final class SwapRules {
 
     /** VHTS01IS-REV-TIME: the revenue date (VHMT016's before 03:00, else today) */
     private void revTime() {
-        calls.call("VHMT016", mt016);
-        revc.at("DB-REVENUE-DATE").set(mt016.at("REVENUE-DATE"));
-        revc.set("END-TIME-DAY", "24.00.00");
-        revc.set("TIME-REV-START", "03.00.00");
-        revc.set("TIME-REV-END", "02.59.59");
-        LocalDateTime now = LocalDateTime.now(clock);
-        revc.set("SYSTEM-TIME", Egl.formattedTime(now));
-        revc.set("SYSTEM-DATE", Egl.formattedDate(now));
-        revc.set("SYS-MINUTES", revc.num("SYSTEM-TIME-HR-NUM").multiply(BigDecimal.valueOf(60)).add(revc.num("SYSTEM-TIME-MIN-NUM")));
-        if (Mem.compare(revc.at("SYS-MINUTES"), 180) < 0) {
-            dates.at("DATE-YYYY-MM-DD").set(revc.at("DB-REVENUE-DATE"));
-            dates.set("VAGen_FUNCTION", "MDY");
-            Dates.convert(dates);
-            revc.at("REVENUE-DATE").set(dates.at("DATE-MM-DD-YYYY"));
-        } else {
-            revc.at("REVENUE-DATE").set(revc.at("SYSTEM-DATE"));
-        }
-        reva.at("REVENUE-DATE").set(revc.at("REVENUE-DATE"));
+        Revenue.revTime(calls, clock, mt016, revc, reva, dates);
     }
 
     /** VHTS01IS-CLEAR */
@@ -478,22 +461,7 @@ public final class SwapRules {
 
     /** VHTS01IS-REV-TRN4: the car's orientation mark turned round, by car type */
     private void revTrn4() {
-        pass.set("RIGHT-ORIENTATION", " ");
-        pass.set("LEFT-ORIENTATION", " ");
-        String[][] marks = {{"C1", ")", "("}, {"C2", ")", "("}, {"A2", ">", "<"}, {"B2", "o", "O"}, {"D1", "V", "v"}, {"E1", "}", "{"},
-                {"L1", "L", "l"}, {"M1", "M", "m"}, {"K1", "B", "b"}, {"K2", "B", "b"}};
-        for (String[] m : marks) {
-            if (!Mem.eq(a2Data.at("CAR-TYPE"), m[0]) || Mem.eq(pass.at("CAR-ORIENT"), " ")) continue;
-            // the mark facing right becomes the left one; anything else becomes the right one
-            if (Mem.eq(pass.at("CAR-ORIENT"), m[1])) {
-                pass.set("CAR-ORIENT", m[2]);
-                pass.set("LEFT-ORIENTATION", m[2]);
-            } else {
-                pass.set("CAR-ORIENT", m[1]);
-                pass.set("RIGHT-ORIENTATION", m[1]);
-            }
-            break;
-        }
+        Revenue.turn(pass, a2Data);
     }
 
     /** VHTS01IS-VALID-CON: the TO consist's state (VHINC1B) when it is found in service */

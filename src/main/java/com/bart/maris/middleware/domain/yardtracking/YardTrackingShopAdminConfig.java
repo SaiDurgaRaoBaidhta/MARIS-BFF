@@ -1,10 +1,8 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
 import com.bart.maris.middleware.config.MarisProperties;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -12,8 +10,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class YardTrackingShopAdminConfig {
     @Bean
-    YardTrackingShopAdminService yardTrackingShopAdminService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new YardTrackingShopAdminService(legacy, messages, screens, Clock.systemDefaultZone());
+    YardTrackingShopAdminService yardTrackingShopAdminService(LegacyProgramService legacy, MessageResolver messages) {
+        return new YardTrackingShopAdminService(legacy, messages);
     }
 
     @Bean

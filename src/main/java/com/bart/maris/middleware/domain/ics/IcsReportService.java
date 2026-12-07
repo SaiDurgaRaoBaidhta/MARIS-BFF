@@ -6,7 +6,7 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -32,17 +32,23 @@ public class IcsReportService {
 
     private final Programs programs;
     private final Clock clock;
-    /* the old screens' own texts, read from the screen bundle (EGL source) when the service starts */
+    /* the old screens' own texts (Java constants generated from the old screens: IcsScreenData) */
     private final String badDate, submitted, allYards, allLocations, allMessages;
 
-    public IcsReportService(LegacyProgramService legacy, MessageResolver messages, Clock clock, ScreenBundle screens) {
+    public IcsReportService(LegacyProgramService legacy, MessageResolver messages, Clock clock) {
         this.programs = new Programs(legacy, messages);
         this.clock = clock;
-        this.badDate = screens.promptText("VHIC30I", "Bad-Date-Msg");
-        this.submitted = screens.promptText("VHIC30I", "PickUpPrinterMsg");
-        this.allYards = screens.assignedText("VHIC30IS-BEGIN", PKG, "YRD-DESC");
-        this.allLocations = screens.assignedText("VHIC30IS-BEGIN", PKG, "LOC-DESC");
-        this.allMessages = screens.assignedText("VHIC30IS-BEGIN", PKG, "MSG-TRAN-CD-DESC");
+        this.badDate = ScreenData.text(IcsScreenData.DATA, "Bundle.promptText", "VHIC30I", "Bad-Date-Msg");
+        this.submitted = ScreenData.text(IcsScreenData.DATA, "Bundle.promptText", "VHIC30I", "PickUpPrinterMsg");
+        this.allYards = ScreenData.text(IcsScreenData.DATA, "Bundle.assignedText", "VHIC30IS-BEGIN", PKG, "YRD-DESC");
+        this.allLocations = ScreenData.text(IcsScreenData.DATA, "Bundle.assignedText", "VHIC30IS-BEGIN", PKG, "LOC-DESC");
+        this.allMessages = ScreenData.text(IcsScreenData.DATA, "Bundle.assignedText", "VHIC30IS-BEGIN", PKG, "MSG-TRAN-CD-DESC");
+    }
+
+    /** @deprecated the texts are Java constants now; the last argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public IcsReportService(LegacyProgramService legacy, MessageResolver messages, Clock clock, Object ignoredBundle) {
+        this(legacy, messages, clock);
     }
 
     // ---- VHIC30IS-BEGIN: printers, revenue date, yards, locations, message codes ---------------------------

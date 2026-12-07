@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -22,7 +21,6 @@ import java.util.Set;
  * GiveAColor (the condition). Read-only.
  */
 public class YardReportsService {
-    private static final String PKG = "MRSYardTrackingReport";
     /** the old screens' left orientations (strLib.indexOf("&lt;O({vblm", orientation) &gt; 0) */
     private static final String LEFT = "<O({vblm";
 
@@ -65,7 +63,7 @@ public class YardReportsService {
         WHEN_LONGER
     }
 
-    /** a map ready to use: everything read from the old screens when the service starts */
+    /** a map ready to use: the old screens' yard, tracks and spots, colours and fixed background (YardReportsData) */
     private record Def(Spec spec, String yard, Map<String, Set<Integer>> tracks, Map<String, List<String>> colours, String background) {}
 
     private static final Map<String, Spec> SPECS = new LinkedHashMap<>();
@@ -90,17 +88,12 @@ public class YardReportsService {
     private final String systemWideYard;
     private final List<String> systemWidePlaces;
 
-    public YardReportsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardReportsService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        SPECS.forEach((name, s) -> {
-            Colours c = s.colours();
-            maps.put(name, new Def(s, s.init() == null ? null : screens.assignedText(s.init(), PKG, "YRD-TRKG-YRD"),
-                    YardReportsLayout.of(screens, s.load(), PKG),
-                    YardReportsLayout.colours(screens, c.function(), PKG, c.yardField(), c.textField(), c.background()),
-                    c.fixedBackground() == null ? null : screens.assignedText(c.fixedBackground()[0], PKG, c.fixedBackground()[1])));
-        });
-        this.systemWideYard = screens.assignedText("VHSW01IS-INIT", PKG, "YRD-TRKG-YRD");
-        this.systemWidePlaces = List.copyOf(YardReportsLayout.of(screens, "VHSW01IS-LOAD", PKG).keySet());
+        SPECS.forEach((name, s) -> maps.put(name, new Def(s, YardReportsData.MAP_YARDS.get(name), YardReportsData.MAP_TRACKS.get(name),
+                YardReportsData.MAP_COLOURS.get(name), YardReportsData.MAP_BACKGROUNDS.get(name))));
+        this.systemWideYard = YardReportsData.SYSTEM_WIDE_YARD;
+        this.systemWidePlaces = YardReportsData.SYSTEM_WIDE_PLACES;
     }
 
     /** VHSW01IS-INIT + -LOAD: the old map marks a place when the program returns a car there */
@@ -141,7 +134,7 @@ public class YardReportsService {
 
     private static YardReportsMap.Car car(Map<String, Object> row, String track, int position, Def d) {
         String car = text(row, "carNo"), orientation = text(row, "vagenOrientation");
-        List<String> colour = d.colours().getOrDefault(text(row, "homeYrd"), d.colours().get(YardReportsLayout.OTHER_YARD));
+        List<String> colour = d.colours().getOrDefault(text(row, "homeYrd"), d.colours().get(YardReportsData.OTHER_YARD));
         boolean left = !orientation.isEmpty() && switch (d.spec().left()) {
             case SET -> LEFT.contains(orientation);
             case ROW -> orientation.equals(text(row, "lftOrientationCd"));

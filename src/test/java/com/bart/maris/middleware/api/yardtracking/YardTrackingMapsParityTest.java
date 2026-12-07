@@ -91,7 +91,7 @@ class YardTrackingMapsParityTest {
         List<String> shown = oldSpots(screen, old);
         Map<String, Map<String, Object>> oldSent = p.lastSent(program);
         p.clear();
-        YardTrackingMap m = new YardTrackingMapsService(p.legacy(), p.messages(), Parity.bundle()).map(map);
+        YardTrackingMap m = new YardTrackingMapsService(p.legacy(), p.messages()).map(map);
         assertThat(m.screen()).isEqualTo(screen);
         assertThat(criteria(p.lastSent(program))).as("the criteria sent").isEqualTo(criteria(oldSent));
         assertThat(shown).as("the old screen shows cars").isNotEmpty();
@@ -185,7 +185,7 @@ class YardTrackingMapsParityTest {
                 // the Maint click's own call (VHYTM6I, once open, asks again for itself)
                 var oldCrit = p.sent.stream().filter(e -> e.getKey().equals("VH01A02")).findFirst().orElseThrow().getValue().get("VH01A02_CRIT");
                 p.clear();
-                boolean allowed = new YardTrackingMapsService(p.legacy(), p.messages(), Parity.bundle())
+                boolean allowed = new YardTrackingMapsService(p.legacy(), p.messages())
                         .maintenanceAllowed(screen.equals("VHYT41I") ? "dublin-update" : "pittsburg-update", p.user.groupId());
                 assertThat(p.lastSent("VH01A02").get("VH01A02_CRIT")).as(screen + " criteria").isEqualTo(oldCrit);
                 assertThat(allowed).as(screen + " " + access).isEqualTo(oldOpened);

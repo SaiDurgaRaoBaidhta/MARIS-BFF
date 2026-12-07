@@ -1,40 +1,27 @@
 package com.bart.maris.middleware.domain.incidents;
 
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.egl.Ast;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.legacy.layout.FieldLayout;
-import com.bart.maris.middleware.legacy.layout.RecordLayout;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * What the incident screens share, read from their EGL: field lengths of their working records (messages are built
- * by moving texts into fixed-length parts), the access check part names, and the way they join error texts.
+ * What the incident screens share: field lengths of their working records (messages are built by moving texts into
+ * fixed-length parts), the access check part names, and the way they join error texts. The values taken from the old
+ * screens are Java constants ({@link IncidentsScreenData}, generated from them and checked by IncidentsScreenDataTest).
  */
 public final class IncidentScreens {
-    private final ScreenBundle bundle;
+    public IncidentScreens() {
+    }
 
-    public IncidentScreens(ScreenBundle bundle) {
-        this.bundle = bundle;
+    /** @deprecated the screen values are Java constants now; the argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public IncidentScreens(Object ignoredBundle) {
+        this();
     }
 
     /** a field of a working record, found at any depth */
     public FieldLayout field(String record, String pkg, String name) {
-        RecordLayout r = bundle.recordType(record, List.of(pkg, "MRSCommonCode"));
-        if (r == null) throw new IllegalStateException("record " + record + " not found");
-        FieldLayout f = find(r.fields(), name);
-        if (f == null) throw new IllegalStateException(record + " has no field " + name);
-        return f;
-    }
-
-    private static FieldLayout find(List<FieldLayout> fields, String name) {
-        for (FieldLayout f : fields) {
-            if (f.name().equalsIgnoreCase(name)) return f;
-            FieldLayout c = find(f.children(), name);
-            if (c != null) return c;
-        }
-        return null;
+        return ScreenData.field(ScreenData.get(IncidentsScreenData.DATA, "IncidentScreens.field", record, pkg, name));
     }
 
     /**
@@ -73,53 +60,12 @@ public final class IncidentScreens {
 
     /** the text an "in" test looks for in an array, e.g. "pbtTrainIncident" in VH01A02_DATA.PART-NAME */
     public String inText(String function, String pkg) {
-        Ast.Function f = bundle.function(function, pkg);
-        if (f == null) throw new IllegalStateException("function " + function + " not found");
-        String s = inText(f.body());
-        if (s == null) throw new IllegalStateException(function + " has no in test");
-        return s;
-    }
-
-    private static String inText(List<Ast.Stmt> stmts) {
-        for (Ast.Stmt s : stmts) {
-            if (s instanceof Ast.If i) {
-                if (i.cond() instanceof Ast.InTest t && t.value() instanceof Ast.Str str) return str.value();
-                String x = inText(i.then());
-                if (x == null) x = inText(i.otherwise());
-                if (x != null) return x;
-            }
-        }
-        return null;
+        return ScreenData.text(IncidentsScreenData.DATA, "IncidentScreens.inText", function, pkg);
     }
 
     /** the number a statement group compares a field with, e.g. SYS-MINUTES < 180 */
     public int comparedNumber(String function, String pkg, String field) {
-        Ast.Function f = bundle.function(function, pkg);
-        if (f == null) throw new IllegalStateException("function " + function + " not found");
-        List<Integer> out = new ArrayList<>();
-        numbers(f.body(), field.toUpperCase(Locale.ROOT), out);
-        if (out.isEmpty()) throw new IllegalStateException(function + " compares " + field + " with no number");
-        return out.get(0);
-    }
-
-    private static void numbers(List<Ast.Stmt> stmts, String field, List<Integer> out) {
-        for (Ast.Stmt s : stmts) {
-            if (s instanceof Ast.If i) {
-                numbers(i.cond(), field, out);
-                numbers(i.then(), field, out);
-                numbers(i.otherwise(), field, out);
-            }
-        }
-    }
-
-    private static void numbers(Ast.Expr e, String field, List<Integer> out) {
-        if (e instanceof Ast.Binary b) {
-            if (b.left() instanceof Ast.Name n && n.segments().get(n.segments().size() - 1).name().equalsIgnoreCase(field) && b.right() instanceof Ast.Num num) {
-                out.add(num.value().intValue());
-            }
-            numbers(b.left(), field, out);
-            numbers(b.right(), field, out);
-        }
+        return ScreenData.number(IncidentsScreenData.DATA, "IncidentScreens.comparedNumber", function, pkg, field);
     }
 
     /** a field of a program's answer as text; a group field (e.g. INCD-NO = prefix, number, suffix) put back together by its layout */

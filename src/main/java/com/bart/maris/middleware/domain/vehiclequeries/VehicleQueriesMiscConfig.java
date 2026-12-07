@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.vehiclequeries;
 
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -12,22 +11,22 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class VehicleQueriesMiscConfig {
     @Bean
-    VehicleQueriesConsistOrientationService vehicleQueriesMiscConsistOrientationService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new VehicleQueriesConsistOrientationService(legacy, messages, new EglTexts(screens));
+    VehicleQueriesConsistOrientationService vehicleQueriesMiscConsistOrientationService(LegacyProgramService legacy, MessageResolver messages) {
+        return new VehicleQueriesConsistOrientationService(legacy, messages, new EglTexts());
     }
 
     @Bean
-    VehicleQueriesDncSheetService vehicleQueriesMiscDncSheetService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new VehicleQueriesDncSheetService(legacy, messages, new EglTexts(screens), screens);
+    VehicleQueriesDncSheetService vehicleQueriesMiscDncSheetService(LegacyProgramService legacy, MessageResolver messages) {
+        return new VehicleQueriesDncSheetService(legacy, messages, new EglTexts());
     }
 
     @Bean
-    VehicleQueriesScramService vehicleQueriesMiscScramService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock) {
-        return new VehicleQueriesScramService(legacy, messages, new EglTexts(screens), clock);
+    VehicleQueriesScramService vehicleQueriesMiscScramService(LegacyProgramService legacy, MessageResolver messages, Clock clock) {
+        return new VehicleQueriesScramService(legacy, messages, new EglTexts(), clock);
     }
 
     @Bean
-    VehicleQueriesCarStatusChangeService vehicleQueriesMiscCarStatusChangeService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new VehicleQueriesCarStatusChangeService(legacy, messages, new EglTexts(screens));
+    VehicleQueriesCarStatusChangeService vehicleQueriesMiscCarStatusChangeService(LegacyProgramService legacy, MessageResolver messages) {
+        return new VehicleQueriesCarStatusChangeService(legacy, messages, new EglTexts());
     }
 }

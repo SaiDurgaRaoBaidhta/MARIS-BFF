@@ -5,12 +5,10 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.egl.Ast;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,30 +37,36 @@ public class Tables3SerialService {
     private final List<String> savedDates, shownDates;
     private static final List<String> LISTS = List.of("VHCF50B", "VHCF50C", "VHCF50E", "VHCF50F", "VHCF50G", "VHCF50H", "VHCF50J", "VHCF50K", "VHCF50L", "VHCF50M");
 
-    public Tables3SerialService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public Tables3SerialService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        selectRow = Tables3Egl.messages(screens, "VHCCS49I_UPDATE", "MESG1").get(0);         // "PLEASE SELECT AN ROW"
-        List<String> list = Tables3Egl.messages(screens, LIST, "MESG1");
+        selectRow = Tables3Egl.messages("VHCCS49I_UPDATE", "MESG1").get(0);         // "PLEASE SELECT AN ROW"
+        List<String> list = Tables3Egl.messages(LIST, "MESG1");
         carMissing = list.get(0);
         tooMany = list.get(1);
         noData = list.get(2);
         limit = Integer.parseInt(tooMany.replaceAll("\\D+", ""));                 // "MORE THAN 90 ROWS ..."
-        all = Tables3Egl.compared(screens, LIST, "STOCK-NO").get(0);
-        carFrom = blank(Tables3Egl.assigned(screens, LIST, "CAR-NO-FR").get(0));
-        carTo = blank(Tables3Egl.assigned(screens, LIST, "CAR-NO-TO").get(0));
-        stockFrom = blank(Tables3Egl.assigned(screens, LIST, "FR-STOCK-NO").get(0));
-        stockTo = blank(Tables3Egl.assigned(screens, LIST, "TO-STOCK-NO").get(0));
-        serialFrom = blank(Tables3Egl.assigned(screens, LIST, "FR-SERIAL-NO").get(0));
-        serialTo = blank(Tables3Egl.assigned(screens, LIST, "TO-SERIAL-NO").get(0));
-        List<String> save = Tables3Egl.messages(screens, SAVE, "MESG1");
+        all = Tables3Egl.compared(LIST, "STOCK-NO").get(0);
+        carFrom = blank(Tables3Egl.assigned(LIST, "CAR-NO-FR").get(0));
+        carTo = blank(Tables3Egl.assigned(LIST, "CAR-NO-TO").get(0));
+        stockFrom = blank(Tables3Egl.assigned(LIST, "FR-STOCK-NO").get(0));
+        stockTo = blank(Tables3Egl.assigned(LIST, "TO-STOCK-NO").get(0));
+        serialFrom = blank(Tables3Egl.assigned(LIST, "FR-SERIAL-NO").get(0));
+        serialTo = blank(Tables3Egl.assigned(LIST, "TO-SERIAL-NO").get(0));
+        List<String> save = Tables3Egl.messages(SAVE, "MESG1");
         stockRequired = save.get(0);
         saved = save.get(1);
         failed = save.get(2);
-        subsystem = Tables3Egl.assigned(screens, "VHCF50IS_DT_CHK", "MARIS-SUBSYS").get(0);
-        dateChecks = Tables3Egl.fieldChecks(screens, "VHCF50IS_DT_CHK", "MESG1").stream().map(e -> Map.entry(json(e.getKey()), e.getValue())).toList();
-        savedDates = converted(screens, "VHCF50IS-DATE-UPD", "DATE-MM-DD-YYYY");
-        Set<String> bound = boundDates(screens);
-        shownDates = converted(screens, "VHCF50IS-DATE", "DATE-YYYY-MM-DD").stream().filter(bound::contains).toList();
+        subsystem = Tables3Egl.assigned("VHCF50IS_DT_CHK", "MARIS-SUBSYS").get(0);
+        dateChecks = Tables3Egl.fieldChecks("VHCF50IS_DT_CHK", "MESG1").stream().map(e -> Map.entry(json(e.getKey()), e.getValue())).toList();
+        savedDates = converted("VHCF50IS-DATE-UPD", "DATE-MM-DD-YYYY");
+        Set<String> bound = boundDates();
+        shownDates = converted("VHCF50IS-DATE", "DATE-YYYY-MM-DD").stream().filter(bound::contains).toList();
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public Tables3SerialService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle) {
+        this(legacy, messages);
     }
 
     /** VHCCS49I_INIT: the stock list (VHCF49B); its text is what the old drop-down shows */
@@ -172,32 +176,14 @@ public class Tables3SerialService {
 
     // ---- helpers ------------------------------------------------------------------------------------------------
 
-    /** the record fields a statement group converts, in order: "XXDATEW.<from> = REC.<FIELD>" */
-    private static List<String> converted(ScreenBundle screens, String function, String into) {
-        Ast.Function f = screens.function(function, Tables3Egl.PKG);
-        if (f == null) throw new IllegalStateException("function " + function + " not found");
-        Set<String> out = new LinkedHashSet<>();
-        for (Ast.Stmt s : f.body()) {
-            if (s instanceof Ast.Assign a && last(a.target()).equals(into) && a.value() instanceof Ast.Name n) out.add(json(last(n)));
-        }
-        if (out.isEmpty()) throw new IllegalStateException(function + " converts no dates");
-        return List.copyOf(out);
+    /** the record fields a statement group converts, in order: "XXDATEW.<from> = REC.<FIELD>" (JSON names) */
+    private static List<String> converted(String function, String into) {
+        return ScreenData.texts(Tables3ScreenData.DATA, "Tables3SerialService.converted", function, into);
     }
 
-    /** the VHCF50IW-DATE fields the old VHCF50I shows in a widget (DATE-TRK-REMOVE is shown as stored) */
-    private static Set<String> boundDates(ScreenBundle screens) {
-        Set<String> out = new LinkedHashSet<>();
-        for (JsonNode c : screens.screen("VHCF50I").path("connections")) {
-            JsonNode a = c.path("a");
-            if (a.path(0).path("id").asText().equals("VHCF50IW-DATE") && a.path(2).path("id").asText().startsWith("screen.")) {
-                out.add(json(a.path(1).asText().replace(" data", "")));
-            }
-        }
-        return out;
-    }
-
-    private static String last(Ast.Name n) {
-        return n.segments().get(n.segments().size() - 1).name();
+    /** the VHCF50IW-DATE fields the old VHCF50I shows in a widget (DATE-TRK-REMOVE is shown as stored), JSON names */
+    private static Set<String> boundDates() {
+        return new LinkedHashSet<>(ScreenData.texts(Tables3ScreenData.DATA, "Tables3SerialService.boundDates", "VHCF50I"));
     }
 
     /** "DATE-HUB-COUP-REPL" -> "dateHubCoupRepl" */

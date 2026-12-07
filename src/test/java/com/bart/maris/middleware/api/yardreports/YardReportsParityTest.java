@@ -102,7 +102,7 @@ class YardReportsParityTest {
         List<String> shown = oldSpots(screen, old);
         Map<String, Map<String, Object>> oldSent = p.lastSent(program);
         p.clear();
-        YardReportsMap m = new YardReportsService(p.legacy(), p.messages(), Parity.bundle()).map(map);
+        YardReportsMap m = new YardReportsService(p.legacy(), p.messages()).map(map);
         assertThat(criteria(p.lastSent(program))).as("the criteria sent").isNotEmpty().isEqualTo(criteria(oldSent));
         assertThat(shown).as("the old screen shows cars").isNotEmpty();
         Set<String> skipped = new HashSet<>();
@@ -228,7 +228,7 @@ class YardReportsParityTest {
         }
 
         p.clear();
-        var clean = new YardReportsService(p.legacy(), p.messages(), Parity.bundle()).systemWide();
+        var clean = new YardReportsService(p.legacy(), p.messages()).systemWide();
         assertThat(p.lastSent("VHSW01A").get("VHSW01A_CRIT")).isEqualTo(oldSent.get("VHSW01A_CRIT"));
         for (var loc : clean.locations()) {
             Object shown = widgets.get(marker.get(loc.location())).get("value");

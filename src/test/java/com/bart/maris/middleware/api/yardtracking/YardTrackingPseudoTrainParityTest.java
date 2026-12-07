@@ -47,7 +47,7 @@ class YardTrackingPseudoTrainParityTest {
     }
 
     static YardTrackingPseudoTrainService api(Parity p) {
-        return new YardTrackingPseudoTrainService(p.legacy(), p.messages(), Parity.bundle());
+        return new YardTrackingPseudoTrainService(p.legacy(), p.messages());
     }
 
     @SuppressWarnings("unchecked")

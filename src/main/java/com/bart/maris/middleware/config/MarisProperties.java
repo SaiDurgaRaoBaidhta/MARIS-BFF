@@ -21,7 +21,8 @@ public record MarisProperties(@NotNull Legacy legacy, @NotNull Catalog catalog, 
     }
 
     /**
-     * The screen engine that runs the old screens' logic.
+     * Test-run settings of the old screen engine (the engine and its bundle live under src/test only, as the reference
+     * the differential and live tests compare against); terminalId is also the terminal id the new services record.
      * @param location        the screen bundle generated from the EGL source
      * @param blockedPrograms programs the engine must not call (a guard for test runs; empty in normal use)
      * @param terminalId      the terminal id the screens record on updates (setting maris.engine.terminal-id)

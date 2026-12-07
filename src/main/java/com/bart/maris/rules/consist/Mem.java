@@ -37,6 +37,13 @@ public final class Mem {
     public final String name;
     public final Layout layout;
     private byte[] data;
+    /** told of every write, for a screen whose fields have events ({@link Screen}); null when nothing listens */
+    private Watcher watcher;
+
+    /** what a screen listens with: the field written (its path), or null when the whole record was */
+    public interface Watcher {
+        void written(Mem record, Path field);
+    }
 
     public Mem(String name, Layout layout) {
         this.name = name;
@@ -70,6 +77,21 @@ public final class Mem {
     /** EGL {@code set X empty} on the whole record */
     public void clear() {
         data = blank(layout);
+        touched();
+    }
+
+    /** listens to this record's writes */
+    public void watch(Watcher w) {
+        this.watcher = w;
+    }
+
+    /** the record was written as a whole (set empty, or handed to a program and back) */
+    public void touched() {
+        if (watcher != null) watcher.written(this, null);
+    }
+
+    private void written(Path p) {
+        if (watcher != null) watcher.written(this, p);
     }
 
     /** one field of a record, as an EGL name with subscripts refers to it */
@@ -143,6 +165,7 @@ public final class Mem {
             int off = offset();
             if (off < 0) return;
             write(field(), value, mem.data, off);
+            mem.written(path);
         }
 
         /** an assignment from another field: a group or a NUM moved into text keeps its characters */
@@ -158,6 +181,7 @@ public final class Mem {
                 int n = Math.min(b.length, field().bytes());
                 System.arraycopy(b, 0, mem.data, off, n);
                 Arrays.fill(mem.data, off + n, off + field().bytes(), (byte) ' ');
+                mem.written(path);
             } else {
                 set(v);
             }
@@ -185,6 +209,7 @@ public final class Mem {
             int off = offset();
             if (off < 0) return;
             blankElement(field(), mem.data, off);
+            mem.written(path);
         }
 
         private List<int[]> elements() {

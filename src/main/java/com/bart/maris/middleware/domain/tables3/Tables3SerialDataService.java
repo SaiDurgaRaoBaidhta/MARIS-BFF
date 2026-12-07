@@ -5,7 +5,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -33,27 +32,33 @@ public class Tables3SerialDataService {
     private final String hrsNoData, hrsBadDate, hrsSaved, hrsFailed, geoTooMany, geoNoData, geoBadDate, geoSaved, geoFailed;
     private final int geoLimit;
 
-    public Tables3SerialDataService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public Tables3SerialDataService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        stockFrom = Tables3Egl.assigned(screens, "SERIAL-NO-HRS", "FR-STOCK-NO").get(0);
-        stockTo = Tables3Egl.assigned(screens, "SERIAL-NO-HRS", "TO-STOCK-NO").get(0);
-        serialFrom = Tables3Egl.assigned(screens, "SERIAL-NO-HRS", "FR-SERIAL-NO").get(0);
-        serialTo = Tables3Egl.assigned(screens, "SERIAL-NO-HRS", "TO-SERIAL-NO").get(0);
-        List<String> sw = Tables3Egl.assigned(screens, GEO_INIT, "DIVIDE-SW");
+        stockFrom = Tables3Egl.assigned("SERIAL-NO-HRS", "FR-STOCK-NO").get(0);
+        stockTo = Tables3Egl.assigned("SERIAL-NO-HRS", "TO-STOCK-NO").get(0);
+        serialFrom = Tables3Egl.assigned("SERIAL-NO-HRS", "FR-SERIAL-NO").get(0);
+        serialTo = Tables3Egl.assigned("SERIAL-NO-HRS", "TO-SERIAL-NO").get(0);
+        List<String> sw = Tables3Egl.assigned(GEO_INIT, "DIVIDE-SW");
         divide = sw.get(sw.size() - 1);                                               // the else branch: not opened from MRS14I
-        hrsNoData = Tables3Egl.messages(screens, HRS_INIT, "MESG1").get(0);
-        List<String> hu = Tables3Egl.messages(screens, HRS_UPD, "MESG1");
+        hrsNoData = Tables3Egl.messages(HRS_INIT, "MESG1").get(0);
+        List<String> hu = Tables3Egl.messages(HRS_UPD, "MESG1");
         hrsBadDate = hu.get(0);
         hrsSaved = hu.get(1);
         hrsFailed = hu.get(2);
-        List<String> gi = Tables3Egl.messages(screens, GEO_INIT, "MESG1");
+        List<String> gi = Tables3Egl.messages(GEO_INIT, "MESG1");
         geoTooMany = gi.get(0);
         geoNoData = gi.get(1);
         geoLimit = Integer.parseInt(geoTooMany.replaceAll("\\D+", ""));
-        List<String> gu = Tables3Egl.messages(screens, GEO_UPD, "MESG1");
+        List<String> gu = Tables3Egl.messages(GEO_UPD, "MESG1");
         geoBadDate = gu.get(0);
         geoSaved = gu.get(1);
         geoFailed = gu.get(2);
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public Tables3SerialDataService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle) {
+        this(legacy, messages);
     }
 
     /** VHCF51IS_INIT: the serial's hours rows (blank stock and serial: every serial) */

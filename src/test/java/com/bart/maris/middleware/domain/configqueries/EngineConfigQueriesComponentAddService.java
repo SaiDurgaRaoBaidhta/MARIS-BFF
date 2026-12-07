@@ -31,8 +31,8 @@ public final class EngineConfigQueriesComponentAddService {
 
     public EngineConfigQueriesComponentAddService(ConfigQueriesRuleScreens screens) {
         this.screens = screens;
-        this.actions = ConfigQueriesEgl.listItems(screens.bundle(), SCREEN, ACTION);
-        this.success = ConfigQueriesEgl.assignedTexts(screens.bundle(), "VHCF21I-ADD", "MRSConfigurTrackQuery", "MSG").get(0).strip();
+        this.actions = ConfigQueriesEglBundle.listItems(screens.bundle(), SCREEN, ACTION);
+        this.success = ConfigQueriesEglBundle.assignedTexts(screens.bundle(), "VHCF21I-ADD", "MRSConfigurTrackQuery", "MSG").get(0).strip();
     }
 
     /** the screen opens: its component types (VHCF21A) and the date it proposes */

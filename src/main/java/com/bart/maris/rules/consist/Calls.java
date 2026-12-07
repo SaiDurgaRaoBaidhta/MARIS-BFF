@@ -37,6 +37,7 @@ public final class Calls {
         }
         boolean ok = control ? programs.call(program, recs) : programs.callWithoutControl(program, recs);
         for (int k = 0; k < recs.length; k++) if (recs[k].values() != before[k]) records[k].load(recs[k].values());
+        for (Mem r : records) r.touched();                                  // every record handed over counts as written, gone through or not
         return ok;
     }
 

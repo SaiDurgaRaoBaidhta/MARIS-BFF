@@ -7,7 +7,6 @@ import static com.bart.maris.middleware.domain.incidents.IncidentsVehicleSupport
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -38,9 +37,9 @@ public final class IncidentsVehicleCreateService {
     private final int oldDays, width, tempLength, finalLength, maxMessages;
     private final String car0, dateFiller;
 
-    public IncidentsVehicleCreateService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle bundle, Clock clock, String terminal) {
+    public IncidentsVehicleCreateService(LegacyProgramService legacy, MessageResolver messages, Clock clock, String terminal) {
         this.programs = new Programs(legacy, messages);
-        this.support = new IncidentsVehicleSupport(bundle);
+        this.support = new IncidentsVehicleSupport();
         this.clock = clock;
         this.terminal = terminal == null ? "" : terminal;
         EglTexts t = support.texts();
@@ -72,6 +71,12 @@ public final class IncidentsVehicleCreateService {
         maxMessages = support.limit("VHINC08IS-MOVE-MSG", "ERROR-LOOP-INDEX");
         tempLength = support.length("VHINC08IW", "TEMP-ERROR-MSG");
         finalLength = support.length("VHINC08IW", "FINAL-ERROR-MSG");
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public IncidentsVehicleCreateService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle, Clock clock, String terminal) {
+        this(legacy, messages, clock, terminal);
     }
 
     public record Duration(String code, String description) {}

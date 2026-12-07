@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.yardreports;
 
 import com.bart.maris.middleware.config.MarisProperties;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import org.springframework.context.annotation.Bean;
@@ -11,18 +10,18 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class YardReportsConfig {
     @Bean
-    YardReportsService yardReportsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new YardReportsService(legacy, messages, screens);
+    YardReportsService yardReportsService(LegacyProgramService legacy, MessageResolver messages) {
+        return new YardReportsService(legacy, messages);
     }
 
     /** the terminal id the old screens record on updates (maris.engine.terminal-id) */
     @Bean
-    YardReportsMoveService yardReportsMoveService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, MarisProperties props) {
-        return new YardReportsMoveService(legacy, messages, screens, props.engine().terminalId());
+    YardReportsMoveService yardReportsMoveService(LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
+        return new YardReportsMoveService(legacy, messages, props.engine().terminalId());
     }
 
     @Bean
-    YardReportsPseudoService yardReportsPseudoService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, MarisProperties props) {
-        return new YardReportsPseudoService(legacy, messages, screens, props.engine().terminalId());
+    YardReportsPseudoService yardReportsPseudoService(LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
+        return new YardReportsPseudoService(legacy, messages, props.engine().terminalId());
     }
 }

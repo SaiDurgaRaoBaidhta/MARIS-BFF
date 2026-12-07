@@ -1,8 +1,7 @@
 package com.bart.maris.middleware.domain.incidents;
 
+import com.bart.maris.middleware.config.MarisProperties;
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.ScreenEngine;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -14,8 +13,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class IncidentsTrackingChangeConfig {
     @Bean
-    IncidentsNeverGoService incidentsNeverGoService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock, ScreenEngine engine) {
-        return new IncidentsNeverGoService(legacy, messages, new EglTexts(screens), clock, engine.terminalId());
+    IncidentsNeverGoService incidentsNeverGoService(LegacyProgramService legacy, MessageResolver messages, Clock clock, MarisProperties props) {
+        return new IncidentsNeverGoService(legacy, messages, new EglTexts(), clock, props.engine().terminalId());
     }
 
     /** VHCI02I's programs that write (the screen inventory's list): not called again when a change rebuilds the list */
@@ -23,8 +22,8 @@ public class IncidentsTrackingChangeConfig {
             "VHCIZ", "VHINVA", "VHINVB", "VHINXB", "VHINXD");
 
     @Bean
-    IncidentsTrackingChangeService incidentsTrackingChangeService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock,
-                                                                  ScreenEngine engine) {
-        return new IncidentsTrackingChangeService(legacy, messages, new EglTexts(screens), clock, engine.terminalId(), VHCI02I_WRITERS);
+    IncidentsTrackingChangeService incidentsTrackingChangeService(LegacyProgramService legacy, MessageResolver messages, Clock clock,
+                                                                  MarisProperties props) {
+        return new IncidentsTrackingChangeService(legacy, messages, new EglTexts(), clock, props.engine().terminalId(), VHCI02I_WRITERS);
     }
 }

@@ -1,7 +1,7 @@
 package com.bart.maris.middleware.domain.consist;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
-import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.Question;
+import com.bart.maris.middleware.domain.consist.Question;
 import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.Step;
 import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.View;
 import java.util.ArrayList;

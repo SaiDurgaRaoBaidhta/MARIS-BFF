@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 /** A car's move reason (old VHYT06I), opened by Change Reason on the track window, against the old screens run by the engine. */
 class YardTrackingTrackReasonParityTest {
     static YardTrackingTrackReasonService api(Parity p) {
-        return new YardTrackingTrackReasonService(p.legacy(), p.messages(), Parity.bundle(), YardTrackingTrackParityTest.TERMINAL);
+        return new YardTrackingTrackReasonService(p.legacy(), p.messages(), YardTrackingTrackParityTest.TERMINAL);
     }
 
     /** the track window opened, position 3 clicked, Change Reason: the reason window */

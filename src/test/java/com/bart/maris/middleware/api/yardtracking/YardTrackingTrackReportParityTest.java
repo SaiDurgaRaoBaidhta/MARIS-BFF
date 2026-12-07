@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 /** The report printer window (old VHYT02I), opened by Print on the track window, against the old screens run by the engine. */
 class YardTrackingTrackReportParityTest {
     static YardTrackingTrackReportService api(Parity p) {
-        return new YardTrackingTrackReportService(p.legacy(), p.messages(), Parity.bundle());
+        return new YardTrackingTrackReportService(p.legacy(), p.messages());
     }
 
     @Test

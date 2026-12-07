@@ -48,7 +48,7 @@ class YardTrackingMoveParityTest {
     }
 
     static YardTrackingMoveService api(Parity p) {
-        return new YardTrackingMoveService(p.legacy(), p.messages(), Parity.bundle(), p.clock, TERMINAL);
+        return new YardTrackingMoveService(p.legacy(), p.messages(), TERMINAL);
     }
 
     static List<Object> sent(List<Map.Entry<String, Map<String, Map<String, Object>>>> calls, String program, String record) {

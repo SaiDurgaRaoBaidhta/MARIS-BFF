@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.incidents.IncidentsVehicleSupport
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -30,9 +29,9 @@ public final class IncidentsVehicleUpdateService {
     private final List<String> editableTypes, digits, messages;
     private final int width, tempLength, finalLength, maxMessages;
 
-    public IncidentsVehicleUpdateService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle bundle, String terminal) {
+    public IncidentsVehicleUpdateService(LegacyProgramService legacy, MessageResolver messages, String terminal) {
         this.programs = new Programs(legacy, messages);
-        this.support = new IncidentsVehicleSupport(bundle);
+        this.support = new IncidentsVehicleSupport();
         this.terminal = terminal == null ? "" : terminal;
         EglTexts t = support.texts();
         List<String> finals = t.assignedAll("VHINC09IS-RET-INCD", PKG, "FINAL-MESSAGE");
@@ -59,6 +58,12 @@ public final class IncidentsVehicleUpdateService {
         maxMessages = support.limit("VHINC09IS-MOVE-MSG", "ERROR-LOOP-INDEX");
         tempLength = support.length("VHINC09IW", "TEMP-ERROR-MSG");
         finalLength = support.length("VHINC09IW", "FINAL-ERROR-MSG");
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public IncidentsVehicleUpdateService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle, String terminal) {
+        this(legacy, messages, terminal);
     }
 
     /** what may change: everything the old screen enables after List */

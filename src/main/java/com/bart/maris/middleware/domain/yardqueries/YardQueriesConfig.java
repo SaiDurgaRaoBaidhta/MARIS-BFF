@@ -1,6 +1,5 @@
 package com.bart.maris.middleware.domain.yardqueries;
 
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import org.springframework.context.annotation.Bean;
@@ -10,17 +9,17 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class YardQueriesConfig {
     @Bean
-    YardQueriesShopStatusService yardQueriesShopStatusService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new YardQueriesShopStatusService(legacy, messages, screens);
+    YardQueriesShopStatusService yardQueriesShopStatusService(LegacyProgramService legacy, MessageResolver messages) {
+        return new YardQueriesShopStatusService(legacy, messages);
     }
 
     @Bean
-    YardQueriesHistoryService yardQueriesHistoryService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new YardQueriesHistoryService(legacy, messages, screens);
+    YardQueriesHistoryService yardQueriesHistoryService(LegacyProgramService legacy, MessageResolver messages) {
+        return new YardQueriesHistoryService(legacy, messages);
     }
 
     @Bean
-    YardQueriesReportsService yardQueriesReportsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new YardQueriesReportsService(legacy, messages, screens);
+    YardQueriesReportsService yardQueriesReportsService(LegacyProgramService legacy, MessageResolver messages) {
+        return new YardQueriesReportsService(legacy, messages);
     }
 }

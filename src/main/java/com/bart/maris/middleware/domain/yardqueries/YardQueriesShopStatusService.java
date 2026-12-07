@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -23,7 +22,6 @@ import java.util.Map;
  * 365, and the old fields' widths. Read-only.
  */
 public class YardQueriesShopStatusService {
-    private static final String PKG = "MrsYardTrackingQueries";
     /** the track VHYT25IS-REFORMAT does not time and VHYT30IS-GET-DATA asks for at Hayward */
     private static final String T24 = "T-24";
 
@@ -31,11 +29,11 @@ public class YardQueriesShopStatusService {
     private final Map<String, String> shops;
     private final String defaultShop, transferTrack;
 
-    public YardQueriesShopStatusService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardQueriesShopStatusService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        this.shops = YardQueriesEgl.pairs(screens, "VHYT25IS-INITIAL", PKG, "YRD-TRKG-YRD", "SHOP");
-        this.defaultShop = screens.assignedText("VHYT25IS-INITIAL", PKG, "SHOP");
-        this.transferTrack = screens.assignedText("VHYT25IS-REFORMAT", PKG, "TRANSFER-TRACK");
+        this.shops = YardQueriesData.SHOPS;
+        this.defaultShop = YardQueriesData.DEFAULT_SHOP;
+        this.transferTrack = YardQueriesData.TRANSFER_TRACK;
     }
 
     public YardQueriesShopStatus report(String yard) {

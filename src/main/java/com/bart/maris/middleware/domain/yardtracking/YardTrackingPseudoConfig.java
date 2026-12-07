@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
 import com.bart.maris.middleware.config.MarisProperties;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -15,13 +14,13 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class YardTrackingPseudoConfig {
     @Bean
-    YardTrackingPseudoTrainService yardTrackingPseudoTrainService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new YardTrackingPseudoTrainService(legacy, messages, screens);
+    YardTrackingPseudoTrainService yardTrackingPseudoTrainService(LegacyProgramService legacy, MessageResolver messages) {
+        return new YardTrackingPseudoTrainService(legacy, messages);
     }
 
     @Bean
-    YardTrackingHaywardMapService yardTrackingHaywardMapService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new YardTrackingHaywardMapService(legacy, messages, screens);
+    YardTrackingHaywardMapService yardTrackingHaywardMapService(LegacyProgramService legacy, MessageResolver messages) {
+        return new YardTrackingHaywardMapService(legacy, messages);
     }
 
     @Bean

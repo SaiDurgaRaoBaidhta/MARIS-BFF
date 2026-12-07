@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -22,16 +21,15 @@ import java.util.Map;
  * with its message. Read-only.
  */
 public class YardQueriesHistoryService {
-    private static final String PKG = "MrsYardTrackingQueries";
     /** VHYT29IS-CHECK / VHYT33IS-CHECK */
     private static final int MAX_ROWS = 324;
 
     private final Programs programs;
     private final String badRange;
 
-    public YardQueriesHistoryService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardQueriesHistoryService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        this.badRange = screens.promptText("VHYT27I", "Message_Prompter1");
+        this.badRange = YardQueriesData.BAD_RANGE;
     }
 
     /** VHYT29IS-GET-DATA: a blank car range is 0300-2999, one car is that car; a blank yard is HY */

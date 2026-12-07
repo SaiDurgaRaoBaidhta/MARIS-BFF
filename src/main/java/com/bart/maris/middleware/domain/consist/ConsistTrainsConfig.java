@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.consist;
 
 import com.bart.maris.middleware.config.MarisProperties;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -12,12 +11,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class ConsistTrainsConfig {
     @Bean
-    ConsistLayUpService consistTrainsLayUpService(ScreenBundle screens, LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
-        return new ConsistLayUpService(screens, legacy, messages, Clock.systemDefaultZone(), props.engine().terminalId());
+    ConsistLayUpService consistTrainsLayUpService(LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
+        return new ConsistLayUpService(legacy, messages, Clock.systemDefaultZone(), props.engine().terminalId());
     }
 
     @Bean
-    ConsistReconfigureService consistTrainsReconfigureService(ScreenBundle screens, LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
-        return new ConsistReconfigureService(screens, legacy, messages, Clock.systemDefaultZone(), props.engine().terminalId());
+    ConsistReconfigureService consistTrainsReconfigureService(LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
+        return new ConsistReconfigureService(legacy, messages, Clock.systemDefaultZone(), props.engine().terminalId());
     }
 }

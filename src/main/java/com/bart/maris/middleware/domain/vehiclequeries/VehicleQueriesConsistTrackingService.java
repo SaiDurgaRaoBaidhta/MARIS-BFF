@@ -6,9 +6,8 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.egl.Ast;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -34,7 +33,7 @@ public final class VehicleQueriesConsistTrackingService {
     private final Map<String, String> origins = new LinkedHashMap<>();
     private final VehicleQueriesOldJulian julian;
 
-    public VehicleQueriesConsistTrackingService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, ScreenBundle screens) {
+    public VehicleQueriesConsistTrackingService(LegacyProgramService legacy, MessageResolver messages, EglTexts t) {
         this.programs = new Programs(legacy, messages);
         reports = t.items("VHST05I", "Radio_Button_Set1");
         List<String> msgs = t.assignedAll("VHST01IS-MSG", PKG, "WS-MSG");
@@ -56,11 +55,17 @@ public final class VehicleQueriesConsistTrackingService {
         pmScheduled = t.assignedAll("VHST04IS-LOAD-DATA", PKG, "PM1").get(0);
         goodStatus = t.compared("VHST02IS-LOAD_2", PKG, "VEH-STAT");
         symptomGoodStatus = t.compared("VHST03IS-LOAD", PKG, "VEH-STAT");
-        softwareMark = searchedText(screens, "CarWithSoftVer");
+        softwareMark = searchedText("CarWithSoftVer");
         List<String> codes = t.compared("VHST02IS-LOAD_2", PKG, "ORIGIN"), names = t.assignedAll("VHST02IS-LOAD_2", PKG, "ORIGIN");
         for (int i = 0; i < codes.size(); i++) origins.put(codes.get(i), names.get(i));
         julian = new VehicleQueriesOldJulian(t);
         if (goodStatus.size() < 2 || symptomGoodStatus.size() < 2 || origins.isEmpty()) throw new IllegalStateException("consist tracking rules not found");
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public VehicleQueriesConsistTrackingService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Object ignoredBundle) {
+        this(legacy, messages, t);
     }
 
     // ---- criteria ------------------------------------------------------------------------------------------
@@ -314,25 +319,8 @@ public final class VehicleQueriesConsistTrackingService {
     // ---- helpers -------------------------------------------------------------------------------------------
 
     /** the text a function's first if searches for, e.g. CarWithSoftVer: strLib.indexOf(soft_ver, "$") > 0 */
-    private static String searchedText(ScreenBundle screens, String function) {
-        Ast.Function f = screens.function(function, PKG);
-        if (f == null) throw new IllegalStateException("function " + function + " not found");
-        for (Ast.Stmt st : f.body()) {
-            if (st instanceof Ast.If i) {
-                String x = firstText(i.cond());
-                if (x != null) return x;
-            }
-        }
-        throw new IllegalStateException(function + " searches for no text");
-    }
-
-    private static String firstText(Ast.Expr e) {
-        return switch (e) {
-            case Ast.Str s -> s.value();
-            case Ast.Call c -> c.args().stream().map(VehicleQueriesConsistTrackingService::firstText).filter(java.util.Objects::nonNull).findFirst().orElse(null);
-            case Ast.Binary b -> { String x = firstText(b.left()); yield x != null ? x : firstText(b.right()); }
-            default -> null;
-        };
+    private static String searchedText(String function) {
+        return ScreenData.text(VehicleQueriesScreenData.DATA, "VehicleQueriesConsistTrackingService.searchedText", function, PKG);
     }
 
     private static boolean ok(ProgramResult r) {

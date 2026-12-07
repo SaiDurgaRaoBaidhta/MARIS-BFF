@@ -18,7 +18,7 @@ final class ConsistRulesOld {
 
     /** the clean API service on the same backend */
     static com.bart.maris.middleware.domain.consist.ConsistMaintenanceService service(Parity p) {
-        return new com.bart.maris.middleware.domain.consist.ConsistMaintenanceService(screens(p), p.legacy(), Clock.systemDefaultZone(), "MARIS-UI");
+        return new com.bart.maris.middleware.domain.consist.ConsistMaintenanceService(p.messages(), p.legacy(), Clock.systemDefaultZone(), "MARIS-UI");
     }
 
     static ConsistRuleScreens screens(Parity p) {

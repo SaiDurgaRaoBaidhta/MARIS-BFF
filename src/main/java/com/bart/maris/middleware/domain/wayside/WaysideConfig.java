@@ -2,7 +2,6 @@ package com.bart.maris.middleware.domain.wayside;
 
 import com.bart.maris.middleware.config.MarisProperties;
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import org.springframework.context.annotation.Bean;
@@ -18,7 +17,7 @@ public class WaysideConfig {
 
     /** narratives (old WS13I); added narratives are recorded with the configured terminal id */
     @Bean
-    WaysideNarrativeService waysideNarrativeService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, MarisProperties props) {
-        return new WaysideNarrativeService(legacy, messages, new EglTexts(screens), props.engine().terminalId());
+    WaysideNarrativeService waysideNarrativeService(LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
+        return new WaysideNarrativeService(legacy, messages, new EglTexts(), props.engine().terminalId());
     }
 }

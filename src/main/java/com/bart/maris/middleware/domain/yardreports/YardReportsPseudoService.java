@@ -12,7 +12,6 @@ import com.bart.maris.middleware.domain.yardreports.YardReportsPseudo.Consist;
 import com.bart.maris.middleware.domain.yardreports.YardReportsPseudo.NewCar;
 import com.bart.maris.middleware.domain.yardreports.YardReportsPseudo.Result;
 import com.bart.maris.middleware.domain.yardreports.YardReportsPseudo.Track;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -28,10 +27,9 @@ import java.util.Set;
  * -GET-DATA, -GET-CARS, -MOVE-DATA (reading), -INIT3 / -INIT4 (a track's cars), -CREATE-C / -VALID / -VALID-CRS / -VALID-MID
  * / -VALID-END / -MOVE-MSG (VHYT53F), -CREATE-P / -VALID2 / -VALID-CR2 / -VALID-MI2 (VHYT53G), -MOVE-CAR (VHYT53H),
  * -RESET (VHYT53K). Building the new consist (include, add, insert, remove) is the page's; the middleware checks it and
- * writes. Every text and car type list is read from the screen bundle.
+ * writes. Every text and car type list is the old screen's (YardReportsData).
  */
 public class YardReportsPseudoService {
-    private static final String PKG = "MRSYardTrackingReport";
     /** the old screens' "not red": GO or USABLE */
     private static final Set<String> SERVICEABLE = Set.of("GO", "USABLE");
 
@@ -42,44 +40,41 @@ public class YardReportsPseudoService {
             endIncident, endRed, noOrientation, movedBack, moved, noCarOrTrack, trackFull;
     private final Set<String> midTypes, endTypes, endTypesNeedingAto;
 
-    public YardReportsPseudoService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, String terminalId) {
+    public YardReportsPseudoService(LegacyProgramService legacy, MessageResolver messages, String terminalId) {
         this.programs = new Programs(legacy, messages);
         this.terminalId = terminalId;
-        all = t(screens, "VHYT53IS-INIT2", "YRD-SUB-LOC", 0).strip();
-        dbChanged = t(screens, "VHYT53IS-MOVE-DATA", "FINAL-MESSAGE", 0);
-        yardSelected = t(screens, "VHYT53IS-GET-DATA", "FINAL-MSG-2", 2);
-        noConsist = t(screens, "VHYT53IS-GET-DATA", "FINAL-MSG-2", 3);
-        noConNo = t(screens, "VHYT53IS-CREATE-C", "FINAL-MESSAGE", 0);
-        noConNoPartial = t(screens, "VHYT53IS-CREATE-P", "FINAL-MESSAGE", 0);
-        created = t(screens, "VHYT53IS-CREATE-C", "FINAL-MSG-2", 0);
-        createdPartial = t(screens, "VHYT53IS-CREATE-P", "FINAL-MSG-2", 0);
-        lessThanTwo = t(screens, "VHYT53IS-VALID", "FINAL-MESSAGE", 1);
-        noCar = t(screens, "VHYT53IS-VALID2", "FINAL-MESSAGE", 1);
-        outOfRange = t(screens, "VHYT53IS-VALID", "ER-DESC", 0);
-        notNumeric = t(screens, "VHYT53IS-VALID", "ER-DESC", 1);
-        trainIs = t(screens, "VHYT53IS-VALID", "PROMPT-MSG-A-1", 0);
-        alreadyIn = t(screens, "VHYT53IS-VALID", "PROMPT-MSG-A-3", 0);
-        yardDot = t(screens, "VHYT53IS-VALID", "PROMPT-MSG-A-5", 0);
-        enterAnother = t(screens, "VHYT53IS-VALID", "PROMPT-MSG-A-6", 0);
-        badMid = t(screens, "VHYT53IS-VALID-MID", "ER-DESC", 0);
-        midIncident = t(screens, "VHYT53IS-VALID-MID", "ER-DESC", 1);
-        midRed = t(screens, "VHYT53IS-VALID-MID", "ER-DESC", 2);
-        badEnd = t(screens, "VHYT53IS-VALID-END", "ER-DESC", 0);
-        endIncident = t(screens, "VHYT53IS-VALID-END", "ER-DESC", 2);
-        endRed = t(screens, "VHYT53IS-VALID-END", "ER-DESC", 3);
-        noOrientation = t(screens, "VHYT53IS-VALID-END", "ER-DESC", 4);
-        movedBack = t(screens, "VHYT53IS-MOVE-CAR", "FINAL-MSG-2", 0);
-        moved = t(screens, "VHYT53IS-MOVE-CAR", "FINAL-MSG-2", 1);
-        noCarOrTrack = t(screens, "VHYT53IS-MOVE-CAR", "FINAL-MESSAGE", 1);
-        trackFull = t(screens, "VHYT53IS-MOVE-CAR", "TEMP-MSG-1", 0);
-        midTypes = Set.copyOf(YardReportsLayout.comparedTexts(screens, "VHYT53IS-VALID-MID", PKG, "CAR-TYPE", "!="));
-        endTypes = Set.copyOf(YardReportsLayout.comparedTexts(screens, "VHYT53IS-VALID-END", PKG, "CAR-TYPE", "!="));
-        endTypesNeedingAto = Set.copyOf(YardReportsLayout.comparedTexts(screens, "VHYT53IS-VALID-END", PKG, "CAR-TYPE", "=="));
+        all = YardReportsData.PSEUDO_ALL;
+        dbChanged = YardReportsData.PSEUDO_DB_CHANGED;
+        yardSelected = YardReportsData.PSEUDO_YARD_SELECTED;
+        noConsist = YardReportsData.PSEUDO_NO_CONSIST;
+        noConNo = YardReportsData.PSEUDO_NO_CON_NO;
+        noConNoPartial = YardReportsData.PSEUDO_NO_CON_NO_PARTIAL;
+        created = YardReportsData.PSEUDO_CREATED;
+        createdPartial = YardReportsData.PSEUDO_CREATED_PARTIAL;
+        lessThanTwo = YardReportsData.PSEUDO_LESS_THAN_TWO;
+        noCar = YardReportsData.PSEUDO_NO_CAR;
+        outOfRange = YardReportsData.PSEUDO_OUT_OF_RANGE;
+        notNumeric = YardReportsData.PSEUDO_NOT_NUMERIC;
+        trainIs = YardReportsData.PSEUDO_TRAIN_IS;
+        alreadyIn = YardReportsData.PSEUDO_ALREADY_IN;
+        yardDot = YardReportsData.PSEUDO_YARD_DOT;
+        enterAnother = YardReportsData.PSEUDO_ENTER_ANOTHER;
+        badMid = YardReportsData.PSEUDO_BAD_MID;
+        midIncident = YardReportsData.PSEUDO_MID_INCIDENT;
+        midRed = YardReportsData.PSEUDO_MID_RED;
+        badEnd = YardReportsData.PSEUDO_BAD_END;
+        endIncident = YardReportsData.PSEUDO_END_INCIDENT;
+        endRed = YardReportsData.PSEUDO_END_RED;
+        noOrientation = YardReportsData.PSEUDO_NO_ORIENTATION;
+        movedBack = YardReportsData.PSEUDO_MOVED_BACK;
+        moved = YardReportsData.PSEUDO_MOVED;
+        noCarOrTrack = YardReportsData.PSEUDO_NO_CAR_OR_TRACK;
+        trackFull = YardReportsData.PSEUDO_TRACK_FULL;
+        midTypes = YardReportsData.PSEUDO_MID_TYPES;
+        endTypes = YardReportsData.PSEUDO_END_TYPES;
+        endTypesNeedingAto = YardReportsData.PSEUDO_END_TYPES_NEEDING_ATO;
     }
 
-    private static String t(ScreenBundle screens, String function, String field, int i) {
-        return YardReportsLayout.assignedTexts(screens, function, PKG, field).get(i);
-    }
 
     // ---- reading: VHYT53IS-INIT2, -GET-DATA, -GET-CARS, -MOVE-DATA ----------------------------------------------------
 

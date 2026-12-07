@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.consist;
 
 import com.bart.maris.middleware.config.MarisProperties;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -12,14 +11,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class ConsistMaintenanceConfig {
     @Bean
-    ConsistRuleScreens consistRuleScreens(ScreenBundle screens, LegacyProgramService legacy, MessageResolver messages, Clock clock, MarisProperties props) {
-        return new ConsistRuleScreens(screens, legacy, messages, clock, props.engine().terminalId());
-    }
-
-    @Bean
-    ConsistMaintenanceService consistMaintenanceService(ConsistRuleScreens consistRuleScreens, LegacyProgramService legacy, Clock clock,
+    ConsistMaintenanceService consistMaintenanceService(MessageResolver messages, LegacyProgramService legacy, Clock clock,
                                                         MarisProperties props) {
-        return new ConsistMaintenanceService(consistRuleScreens, legacy, clock, props.engine().terminalId());
+        return new ConsistMaintenanceService(messages, legacy, clock, props.engine().terminalId());
     }
 
     @Bean

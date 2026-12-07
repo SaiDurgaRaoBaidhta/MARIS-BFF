@@ -1,8 +1,8 @@
 # Old screen business logic: what it does, where it was, where it is now
 
 This guide lists, screen by screen, the business logic the old MARIS screens held, what each old file contains, and the
-Java that replaces it in the middleware. Status as of 1 Dec 2026: 21 of the 31 screens are rewritten; the other 10 are at
-the end.
+Java that replaces it in the middleware. Status as of 2 Dec 2026: all 31 screens are rewritten, plus the shop administration maps and the main menu.
+The shipped application no longer contains the old screen code; it is kept under `src/test` only, as the reference.
 
 ## Where things live
 
@@ -38,6 +38,36 @@ the old screens did.
   Java class's comments. Decide with BART before changing any of them.
 
 ---
+
+## Main menu and sign-on
+
+### MRS00I Main menu (with the Common Security Part AFCX6I)
+
+- **Used for**: after sign-on, showing which applications the group may open, and opening the group's own menu.
+- **Business logic**: the Common Security Part looks up the group's access (program AFCX6A) for the main menu's GUI
+  name; MRS00IS-CHK_ACCESS enables, disables or hides each application button from that answer; MRS00IS-MAIN_GUI opens
+  the menu the group's menu type names and, for some menu types, disables the whole main menu so only that menu is
+  left. It also passes down to the menus whether Change Incident, PM Scheduling and Change Yard are on. When the
+  lookup fails, the message box shows the code as the old window built it.
+- **Backend programs**: AFCX6A (access of the group).
+- **Old files**: `MRSMainMenu/MRS00I.egl` (246) + `MRS00IConnections.egl` (1,266); `MRSCommonCode/AFCX6I.egl` +
+  Connections; RUIFunctions (MRS00IS-CHK_ACCESS, MRS00IS-MAIN_GUI).
+- **New files**: `rules/mainmenu/MainMenuRules.java` (348); `domain/auth/MainMenuService.java` (91);
+  `api/auth/MainMenuController.java` (`GET /api/v1/auth/main-menu`); test `MainMenuDifferentialTest.java` (50 scenarios,
+  all match). The UI's side bar, menus and search now take access from this API, not from a fixed role list.
+
+### MRS02I Sign-on
+
+- **Used for**: signing on with a user group and password.
+- **Business logic** (MRS02IS-CHECK_ID): calls MRS02A; URC 0 or 4 means the lookup worked; the group must exist
+  (else WS00I003) and the password must match (else WS00I002), each with the group as the insert; any other answer
+  shows the program's own message.
+- **New files**: `domain/auth/SignonService.java` (already Java before this work; nothing of the old screen runs).
+- **Differences from the old window, for a decision**: upper-casing is the same (the old fields had caseRule "upper").
+  Different: the new service also trims spaces around the group; the old window's terminal id field is not asked (the
+  terminal id is the setting `maris.engine.terminal-id`); the API returns the group's menu name and the UI opens the
+  main menu, instead of the window starting AFC01I, WS01I or MRS00I itself; a failed program call becomes an error
+  answer of the API rather than a message box.
 
 ## Yard tracking
 
@@ -136,7 +166,19 @@ the old screens did.
   moved" check always runs.
 - **Old files**: `MRSYardTracking/VHYT03I.egl` (344) + Connections (469); RUIFunctions (~743).
 - **New files**: `rules/yardtracking/ShopMoveRules.java` (507); `domain/yardtracking/YardTrackingShopMoveService.java` (119).
-- **Still on the old engine**: the shop map clicks that open this screen (`YardTrackingShopAdminService`, VHYT10I / VHYT95I).
+
+### VHYT10I / VHYT95I Shop administration maps (Hayward and Richmond shops)
+
+- **Used for**: seeing the shop's cars on its tracks and spots, and moving a car with two clicks: the first click picks
+  the car, the second the place it goes to; then the shop car move (VHYT03I) opens.
+- **Business logic**: the opening step and the map load (car label: "$" when SOFTVER is longer than one character,
+  the orientation first when it is the row's own left end; colour by home yard); each spot's click group (which spots
+  can be clicked, what the first and second click remember and pass on); Print passes the report name and yard.
+- **Backend programs**: VHYT08C (Hayward car types), VHYT04A (Hayward cars), VHYT95A (Richmond cars).
+- **Old files**: `MRSYardTracking/VHYT10I.egl` (1,232) + Connections (2,082); `VHYT95I.egl` (1,002) + Connections (1,546).
+- **New files**: `rules/yardtracking/ShopAdminRules.java` (683); `domain/yardtracking/YardTrackingShopAdminService.java`
+  (160); `YardTrackingShopAdminData.java` (tracks, spots, colours and texts as constants); test
+  `YardTrackingShopAdminDifferentialTest.java` (17 scenarios, all match).
 
 ### VHYT34I Make / break overrides
 
@@ -150,6 +192,65 @@ the old screens did.
   single-train list can show 0 rows after an override; changing the date keeps re-running the train look-ups.
 - **Old files**: `MrsYardTrackingQueries/VHYT34I.egl` (740) + `VHYT34IConnections.egl` (815); RUIFunctions (21 groups).
 - **New files**: `rules/yardtracking/OverridesRules.java` (1,008); `domain/yardtracking/YardTrackingOverridesService.java` (158).
+
+### VHYT08I Yard detail inquiry
+
+- **Used for**: looking at one yard track: up to 30 car positions per page, each car with its train, orientation and
+  status colour; from there the user marks cars and changes a car's reason, fixes the order, moves cars or moves a
+  train to another yard.
+- **Business logic**:
+  - Opening: reads the yard and track names, the move-to locations, the tracks whose order can be fixed, each car
+    type's left / right orientation marks, the cars on the track, the user group's yard, and which of Move Yard, Move
+    Car and Fix Order the group may use.
+  - The page shows positions 1 to 30 with their numbers; Next shows the next 30. Long T-95 tracks are paged from row 1.
+  - Clicking a position marks the car (yellow) or unmarks it.
+  - Change Reason: takes the car marked last and opens the reason screen (VHYT06I).
+  - Fix Order: takes the car marked last and its position and opens VHYT14I.
+  - Move Car: checks the cars marked (from car, to car) and moves them.
+  - Move Yard: the same checks, then only trains on T-95 may move to another yard (opens VHIC03I).
+- **Backend programs**: VHYT08B (yard and track names), VHYT08F (move-to locations), VHYT08H (tracks whose order can
+  be fixed), VHYT08C (orientation marks), VHYT08A (cars on the track), VHYT08D (the user group's yard), VH01A02
+  (button access), VHYT08G (moves the cars).
+- **Kept as it was**: Change Reason on position 27 takes the car of position 2 (copy-paste slip); a GO / USABLE car with
+  an open train incident is shown red; on a long track that is not T-95 the first page starts at row 0 (shown empty);
+  two look-ups and the move are not checked for a failed call; the move checks read a click count this screen never
+  sets.
+- **Old files**: `MRSYardTracking/Vhyt08i.egl` (2,139) + `Vhyt08iConnections.egl` (2,226); RUIFunctions (~12,777).
+- **New files**: `rules/yardtracking/TrackWindow.java` (429, shared with VHYT11I), `TrackRules.java` (468), helpers
+  `rules/yardtracking/{Mem, Layout, TrackLayouts, Calls}.java`; `domain/yardtracking/YardTrackingTrackService.java` (227);
+  test `YardTrackingTrackDifferentialTest.java` (167).
+
+### VHYT11I Yard detail update / car move (with VHYT05I Hayward map clicks)
+
+- **Used for**: moving cars on and between yard tracks, opened from the yard maps with a yard, a track and the
+  positions clicked there; also reversing cars, making a pseudo train, fixing order and changing orientation.
+- **Business logic**:
+  - Opening: as VHYT08I (yard, track, orientation marks, cars, button access), plus the "Move to" tracks; positions
+    past the track's maximum car count are disabled.
+  - Clicking positions marks / unmarks cars; Next pages on.
+  - Move: takes the marked range of cars; checks whether they belong to more than one train and which pseudo trains the
+    move would split; trains kept whole are moved straight away; for split ones the user is asked whether to un-make
+    the pseudo train(s): Yes moves, No clears.
+  - Reverse: checks the range of cars and reverses them.
+  - Pseudo MT: 2 to 10 cars open the pseudo train screen (VHYT12I).
+  - Fix Order and Orientation: the car marked last opens VHYT14I / VHYT13I.
+  - Mve Yrd: only trains on T-95 may move to another yard (opens VHIC03I).
+  - Hayward map (VHYT05I): three clicks on car spots (from car, to car, to track), or one click on a track button or the
+    pseudo track, decide which track and cars the car move window opens on.
+- **Backend programs**: VHYT08B, VHYT08C, VHYT08A, VH01A02 (as VHYT08I), VHYT11A ("Move to" tracks), VHYT11C (pseudo
+  trains the move would split), VHYT11B (moves the cars), VHYT11F (reverses the cars). The Hayward map's cars come from
+  VHYT07A; the click groups call nothing.
+- **Kept as it was**: Move calls the pseudo train check whatever the earlier checks found; unmarking position 14 checks
+  and repaints position 13; some positions read the wrong car's marks (position 16 on T-95 ignores D and E cars' right
+  marks, position 19's colour check reads car 1); a short track is loaded twice; Orientation sends the button number,
+  not the position number; Move Yard passes a train number that is never filled; from 100 "Move to" tracks on the old
+  screen never finishes (the Java stops with an error). Hayward: track "T-2A" resets track T23's click instead of its
+  own.
+- **Old files**: `MRSYardTracking/VHYT11I.egl` (2,246) + `VHYT11IConnections.egl` (2,308); RUIFunctions (~12,693);
+  VHYT05I's click groups in RUIFunctions (~1,384; the map screen is `VHYT05I.egl` (5,348) + Connections (5,914)).
+- **New files**: `rules/yardtracking/MoveRules.java` (688), `HaywardRules.java` (99), shared `TrackWindow.java` (429);
+  `domain/yardtracking/YardTrackingMoveService.java` (248), `YardTrackingHaywardService.java` (263); tests
+  `YardTrackingMoveDifferentialTest.java` (192), `YardTrackingHaywardDifferentialTest.java` (109).
 
 ## Yard queries
 
@@ -225,6 +326,54 @@ the old screens did.
 - **Old files**: `MRSConfigureTracking/VHCF06I.egl` (1,067) + Connections (848); RUIFunctions (~2,204).
 - **New files**: `rules/config/AxleRules.java` (999); `domain/configqueries/ConfigQueriesAxleService.java` (120).
 
+### VHCF01I Car configuration
+
+- **Used for**: a car's configuration: its two trucks (X and Y) and, on each, the axles, traction motors, brake discs,
+  bearings, gear boxes and wheels, with their serial numbers and measurements. The user lists a car, chooses an action
+  and presses Update to add trucks to a bare car, take parts off, put parts on, or record new geometry readings.
+- **Business logic**:
+  - Opening and Clear: reads which parts of the screen the user group may use; Clear empties the screen.
+  - Choosing an action decides which boxes can be edited (e.g. SERIAL ON opens the empty positions).
+  - List: checks the car; reads its trucks and, per truck, the axles, motors, discs, wheels and their measurements;
+    "No data found" when the car has none. Typing a truck serial reads that truck and its axles; clicking a part's
+    serial button highlights it.
+  - Update first needs the employee number and the shop location. Then:
+    - a car without trucks (ADD): nothing may be blank; disc, motor and wheel readings must be within the ranges from
+      the measurement table; every truck, axle, disc, motor, gear box, bearing and wheel serial is checked (not
+      scrapped, not already on another car or truck, already noted as an exception); then the trucks are built and the
+      car is listed again;
+    - SERIAL OFF: the highlighted parts come off (with nothing highlighted it only says so);
+    - SERIAL ON: the typed serials are checked the same way and put on (a typed truck serial puts the whole truck on);
+    - GEOMETRY DATA: each reading that changed since List is checked against its range (flanges must also end in .0 or
+      .5); if all are fine, one update per changed reading, then "BUILT/ADDED".
+  - Errors are collected into up to 10 message lines; serials found elsewhere can be written as exception rows.
+- **Backend programs**: VH01A02 (screen access), VHCF01A (car check), VHCF01B (trucks and parts), VHCF01C (part
+  details), VHCF01W / VHCF01X (a typed truck and its axles), VHCF01D (where a serial is now), VHCF01H / VHCF01J (wheels),
+  VHCF01K / VHCF01L (gear boxes), VHCF01M / VHCF01N (bearings), VHCF01P (measurement ranges), VHCF01Q (exception rows),
+  VHCF01F (builds the trucks for ADD), VHCF01S (takes parts off), VHCF01T (puts parts on), VHCF01Y (puts a truck on),
+  VHCF01U (writes a geometry reading), VHCF01G (yard list, read but never shown).
+- **Kept as it was** (many small ones, all listed in the class comments; the main ones):
+  - a disc piston reading out of range is checked against the piston range but the message shows the anvil range;
+  - the motor and wheel readings are only checked when no earlier error was found; the discs always;
+  - an action the screen does not offer ("AXLE, MOTOR, DISC - SERIAL ON") is tested in several checks, so those checks
+    never run (or always run);
+  - geometry keeps only 36 changed readings though up to 48 can change, and every reading sent gets the equipment type
+    of the last one;
+  - several copy-paste slips between the copies for axles / motors / discs 1 to 4 (e.g. axle 4's exception sets axle
+    3's flag, axle 3 is compared with axle 2's saved serial, motor 2 is marked "SURV" where the others are "INCP").
+- **Old files**: `MRSConfigureTracking/VHCF01I.egl` (2,325) + `VHCF01IConnections.egl` (2,090); RUIFunctions (~11,410,
+  131 statement groups).
+- **New files** (`rules/config/`): `CarConfigRules.java` (141, the screen as a whole), `CarScreen.java` (544, the
+  records and how the groups were wired), `CarListGroups.java` (619, open, Clear, action, List), `CarClickGroups.java`
+  (259, serial buttons, a truck typed), `CarCommonGroups.java` (198, shared steps and SERIAL OFF),
+  `CarAxleCheckGroups.java` (502, axle and disc checks), `CarPartCheckGroups.java` (487, motor, gear box, bearing, wheel
+  checks), `CarAddGroups.java` (470, Update and ADD), `CarOnGroups.java` (552, SERIAL ON), `CarGeometryGroups.java` (227,
+  GEOMETRY DATA), `CarMem.java` (576), `CarLayout.java` (98), `CarLayouts.java` (209); service
+  `domain/configtracking/ConfigTrackingCarService.java` (117); tests (`domain/configtracking/`)
+  `ConfigTrackingCarDifferentialTest.java` (127, List), `ConfigTrackingCarAddDifferentialTest.java` (74),
+  `ConfigTrackingCarOffDifferentialTest.java` (33), `ConfigTrackingCarOnDifferentialTest.java` (160),
+  `ConfigTrackingCarGeometryDifferentialTest.java` (127).
+
 ## Incidents
 
 ### VHCI02I Vehicle tracking change incident
@@ -270,23 +419,180 @@ the old screens did.
 - **New files**: `rules/consist/SwapRules.java` (690); `domain/consist/ConsistMaintenanceService.java` (swap part);
   helpers `rules/consist/{Mem, Layout, ConsistLayouts, Calls, MenuAccess, Dates}.java`.
 
+### VHSC01I Split consist
+
+- **Used for**: splitting a train in service into two trains (left and right) at a chosen car.
+- **Business logic**:
+  - Opening: works out the revenue date (before 03:00 the one VHMT016 gives, else today); Update is off.
+  - Consist typed: looks the consist up; if it can be split, lists its cars with their orientation marks, gets its
+    highest dash number, and switches on the split buttons between the cars.
+  - Split button: checks the two cars either side of the split; the cars after it become the right train (a second
+    click puts them back). Each half is turned round, car by car, when the backend says that train runs reversed.
+  - Update: checks the user's access; the left and right train numbers must exist and not be in service (unless one is
+    the train being split); checks the split time and location; marks a half "CAR" when one of its cars is NO GO; then
+    splits the train and clears the screen, or says why it did not split.
+- **Backend programs**: VHMT016 (revenue date), VHXCONB (the consist and its cars), VHTS1A9 (highest dash number),
+  VHTS2A3 (orientation codes), VHSC2A1 (the cars either side of the split), VHSC2A2 (is each half reversed?), VHTS2A2
+  (a car's type, for turning it round), VHSCY (left / right train exists, in service?), VHCI01B (car NO GO?), VHSCX
+  (the split), VH01A02 (access).
+- **Kept as it was**: a 3-car half turns its middle car last (train swap turns it second); a 5-car left half's middle
+  car gets car 1's marks; car 10's right mark is checked with car 1's orientation; the screen clears after Update
+  whether the split went through or not; the dash box keeps what it last showed and the next look-up uses it.
+- **Old files**: `MRSVehicleConsist/VHSC01I.egl` (712) + `VHSC01IConnections.egl` (614); RUIFunctions (~2,883).
+- **New files**: `rules/consist/SplitRules.java` (941), `Revenue.java` (60, revenue date and turning a car, shared with
+  VHTS01I), `Screen.java` (218, the boxes and field events, shared by the consist screens); the old records' layouts in
+  `ConsistLayouts.java` (3,320, shared); `domain/consist/ConsistMaintenanceService.java` (308, split part); test
+  `SplitConsistDifferentialTest.java` (179).
+
+### VHCC01I Change consist
+
+- **Used for**: changing the cars of a train in service.
+- **Business logic**:
+  - Opening: gets the revenue date and today's date.
+  - Consist typed: the consist must be numeric and in service; its cars are listed in order with the in-service date
+    and time, and the ten new-car boxes are opened.
+  - Update: checks access; re-reads the consist; the new train needs a first car and at least two cars; each new car
+    must exist, be numeric, not duplicated, not NO GO, be at the same location and not in another train; the first car
+    must be A2/C1/C2/D1/L1, the last A1/A2/C1/C2/D1/L1 (C1/C2/D1/L1 with ATO), the middle ones B1/B2/C1/C2/D1/E1/K1/
+    K2/L1/M1; then the consist is checked again for changes, changed, and logged ("configuration changed").
+  - Messages are built per car and per consist in one message box.
+- **Backend programs**: VHXREVC (revenue date), VHCC011 (the consist and its cars), VHCC016 (re-reads the consist),
+  VHMT014 (the new cars' type, state, location), VHCC015 (re-check that the consist has not changed), VHCC013 (changes
+  the consist), VHCC014 (also when the train has an ICS in-service date), VHCC017 (log), VH01A02 (access).
+- **Kept as it was**: a car in another train is reported as "Loc Not Same", and that and "Not Serviceable" carry the
+  first new car's number; a wrong-type middle car 5 raises car 1's type error; the first car is not checked for
+  duplicates; car 10's "must be numeric" reads "Car 1  Must Be Numeric"; a non-numeric consist gets "CONSIST NUMBER
+  CANNOT BE BLANK"; VHCC014 is sent VHCC016's consist number; some failed re-checks stop Update with no message.
+- **Old files**: `MRSVehicleConsist/VHCC01I.egl` (1,092) + `VHCC01IConnections.egl` (1,317); RUIFunctions (~3,446).
+- **New files**: `rules/consist/ChangeConsistRules.java` (911); `domain/consist/ConsistMaintenanceService.java` (change
+  part); test `ChangeConsistDifferentialTest.java` (204).
+
+### VHCT01I Clear train
+
+- **Used for**: taking a train out of service at a yard, station or storage track at the time typed.
+- **Business logic**:
+  - Clear Train checks access, then: the time (hours 00-23, minutes 00-59; HHMM or HH.MM.SS), the yard (a yard,
+    else a station, else a storage track from the vehicle menu's tables), the made-in-error flag (Y / N), and the
+    consist (must be in service).
+  - Out of service must not be before in service (hours 00-02 count as 24-26).
+  - A train with open trouble (status CAR / CON) or open train incidents asks whether to go on; open car incidents
+    ask too.
+  - Works out the run time and, per car, the run time, split hours, break-in hours, cumulative hours and hours since the
+    last PM; updates the cars' states (a car in ERROR goes back to its previous state), incidents and defects.
+  - Clears the train with its cars, history and states, then tells the CICS side once per NO GO car; the success
+    message gives the train, the yard and the run time.
+- **Backend programs**: VH01A01 (menu tables), VH01A02 (access), VHXREVC (revenue date), VHCT011 (the consist),
+  VHCT014 (train incidents), VHCT015 (the cars and their service history), VHCT013 (open car incidents), VHCT016 /
+  VHCT017 (a car's open incident, its update), VHCT019 / VHCT018 (a car's defects, their update), VHCT012 (clears the
+  train), VHCT01A (message to the CICS side).
+- **Kept as it was**: when the train has open car incidents the old screen loops for ever (the Java stops with an
+  error), so the "car has open incident" question is almost never reached; the "dates not same" message never shows;
+  car 4's warranty check reads car 1's flag; a time typed as HH:MM:SS is "not numeric"; "no room on the pseudo track"
+  is never shown; the success message cuts the yard to 3 characters.
+- **Old files**: `MRSVehicleConsist/VHCT01I.egl` (423) + `VHCT01IConnections.egl` (748); RUIFunctions (~3,339).
+- **New files**: `rules/consist/ClearTrainRules.java` (1,186); `domain/consist/ConsistMaintenanceService.java` (clear
+  part); test `ClearTrainDifferentialTest.java` (255).
+
+### VHMT01I Make train
+
+- **Used for**: putting a train in service: a consist number, the in-service date and time, and up to 10 cars.
+- **Business logic**:
+  - Opening: the revenue date as the in-service date, the time 15 minutes on.
+  - Consist typed: if it is a pseudo train in the yard, its cars and orientations are filled in.
+  - Create checks access; the consist must be 100-999; the time must be numeric and valid; the cars must exist, be
+    numeric, not duplicated, not NO GO; the first car A2/C1/C2/D1/L1, the last the same (A1 also allowed for car 9 or
+    10), the middle ones B1/B2/C1/C2/D1/E1/K1/K2/L1/M1 (cab cars C1/C2/D1/L1 need ATO); cars 2-10 must have the first
+    car's software version and location.
+  - Then: a consist out of service or swapped is put back in service, a new one is added (next dash number).
+- **Backend programs**: VHMT016 (revenue date), VHMT015 (pseudo train's cars), VHMT011 (the consist's status), VHMT014
+  (the cars' type, state, location, version), VHMT013 (back in service), VHMT012 (new consist), VH01A02 (access).
+- **Kept as it was**: a time typed with a colon ("10:30") is "TIME INSERVICE SHOULD BE NUMERIC"; a car in another
+  train is reported as "Loc Not Same"; "Loc Not Same", "Not Serviceable" and "Soft_ver Not Same" carry the first car's
+  number; the first car is not checked for duplicates, version or location; car 10's "must be numeric" reads "Car 1";
+  some failed look-ups show nothing.
+- **Old files**: `MRSVehicleConsist/VHMT01I.egl` (1,056) + `VHMT01IConnections.egl` (1,309); RUIFunctions (~4,067).
+- **New files**: `rules/consist/MakeTrainRules.java` (934); `domain/consist/ConsistMaintenanceService.java` (make
+  part); test `MakeTrainDifferentialTest.java` (176).
+
+### VHCM01I Combine trains
+
+- **Used for**: joining two trains into one: the train to add goes before (B) or after (A) the combine train.
+- **Business logic**:
+  - Opening and Clear: the time and revenue date; Combine is off.
+  - Listing: the combine train must be in service; the train to add is 100-999 and not the same train, in service or
+    a pseudo train in the yard; a train with open incidents is reported; "A" or "B" only; at most 10 cars in all.
+  - Combine checks access; reads both trains again ("Train Configuration has been changed, Updates NOT made" if they
+    changed); checks the new train number, the out-of-service time against each train's in-service time, and the
+    combine location (one of VHCM017's); no A1/A2 car in the middle; cab cars need ATO; no car with a train incident.
+  - Works out each car's hours (run time, split hours, break-in, cumulative, since last PM) and combines the trains.
+- **Backend programs**: VHCM017 (combine locations), VHCM011 (a train's status), VHCM012 (train incidents), VHCM013
+  (cars and service history), VHCM014 (a yard train's cars), VHCM018 (both trains re-read), VHCM016 (yard train still
+  there?), VHCM015 (the combine), VH01A02 (access).
+- **Kept as it was**: after one train with incidents the screen stops before the second train until it is closed; a
+  train not found says "-CONSIST MUST BE > 99"; a new train that is CAR / CON or not found gets no message; "No room on
+  the Pseudo Track" is never shown; car 4's warranty check reads car 1's flag; cars 2-9 are only fully checked when they
+  are an end car; with the train in front, car 10's history is not copied.
+- **Old files**: `MRSVehicleConsist/VHCM01I.egl` (807) + `VHCM01IConnections.egl` (698); RUIFunctions (~11,100).
+- **New files**: `rules/consist/CombineTrainRules.java` (2,012); `domain/consist/ConsistMaintenanceService.java`
+  (combine part); test `CombineTrainDifferentialTest.java` (187).
+
+### VHLT01I Lay up a train
+
+- **Used for**: laying up a train in service on a yard's transfer / storage track (making it a pseudo train).
+- **Business logic**:
+  - Opening: the yards the user group may use and its default yard; a yard's storage tracks; the revenue date and the
+    current time as the time out of service.
+  - Train typed: only a train in service, without NO GO or USABLE cars and not already a pseudo train ("Cannot create
+    pseudo train NO GO cars present", "Pseudo Train ... already exists at: ...").
+  - Lay-up: checks the time, the yard and the track; the consist (100-999, in service); then takes the train out of
+    service as Clear Train does (train incidents, cars, car incidents, hours per car, incidents and defects updated),
+    writes it, and tells the CICS side. Message: "TRAIN ... SUCCESSFULLY LAYUP TO ... RUN TIME hh:mm".
+- **Backend programs**: VHLT010 (yards), VHLT020 (default yard), VHLT011 (tracks), VHXREVC (revenue date), VHTR012
+  (current time), VHLT009 / VHLT021 / VHLT022 (train check, NO GO cars, already a pseudo train), VHLT014 (train
+  incidents), VHLT015 (cars and history), VHLT013 (car incidents), VHLT016 / VHLT017 (car incident, update), VHLT019 /
+  VHLT018 (defects, update), VHLT012 (writes the lay-up), VHLT01A (message to the CICS side).
+- **Kept as it was**: a train with incidents is not refused and nothing is asked; with car incidents the old screen
+  loops for ever (the Java stops with an error); car 4's warranty check reads car 1's flag; "No room on the Pseudo
+  Track" is never shown; the yard in the success message is cut to 3 characters.
+- **Old files**: `MRSVehicleConsist/VHLT01I.egl` (198) + `VHLT01IConnections.egl` (496); RUIFunctions (~3,326).
+- **New files**: `rules/consist/LayUpRules.java` (388), `LayUpCore.java` (933, the steps shared with VHTR01I),
+  `Logic.java` (139, how the screen ran its groups, shared); `domain/consist/ConsistLayUpService.java` (106); test
+  `LayUpDifferentialTest.java` (160).
+
+### VHTR01I Reconfigure a train (with VHTR02I confirmation)
+
+- **Used for**: changing a train in service: Build-Up joins it with a pseudo train; Service Reduction splits cars off.
+- **Business logic**:
+  - Opening: as lay-up (yards, tracks, revenue date, time); choose Build-Up or Service Reduction.
+  - Train typed (100-999): an in-service train, or one with a car incident, has its cars listed with orientation; a
+    train with a train incident "CANNOT BE RECONFIGURED".
+  - Build-Up: the pseudo train must exist and be at the same yard.
+  - Service Reduction: the split buttons check the two cars either side; each new train needs at least 2 cars; the left
+    and right numbers must be 100-999, and a number other than the train's must not already be a pseudo train.
+  - Reconfigure: checks the time, yard and track, and each new train's cars (no NO GO); then asks for confirmation
+    (VHTR02I). Yes takes the train out of service as lay-up does and writes the new trains.
+- **Backend programs**: VHTR011 (the train), VHTS2A3 (orientation codes), VHTR014 (the pseudo train), VHSC2A1 (the
+  cars either side of a split), VHTR013 (number already a pseudo train?), VHTR015 (new trains' cars), VHTR016 (writes
+  the reconfiguration), VHLT010 / VHLT011 / VHLT013 to VHLT019, VHXREVC, VHTR012 (shared with lay-up), VHTR01A (message
+  to the CICS side).
+- **Kept as it was**: the train incident message comes back each time the messages are shown; a split past the train's
+  end passes the "at least 2 cars" check; at car positions 3 and 4 the left train's states end up in the right one;
+  the Build-Up messages show "xxx" instead of the number; the pseudo train's yard is compared with the yard chosen in
+  the drop-down only; the lay-up oddities above.
+- **Decision for BART / the team**: a Service Reduction split through the API always stops at "Left consist not
+  numeric", because the screen never fills the left consist field that is checked (LEFT-CON-NO-X). The old screen does
+  the same, so it was kept.
+- **Old files**: `MRSVehicleConsist/VHTR01I.egl` (898) + `VHTR01IConnections.egl` (810); `VHTR02I.egl` (68) +
+  Connections (56); RUIFunctions (~5,401).
+- **New files**: `rules/consist/ReconfigureRules.java` (765), shared `LayUpCore.java` (933) and `Logic.java` (139);
+  `domain/consist/ConsistReconfigureService.java` (147); test `ReconfigureDifferentialTest.java` (262).
+
 ---
 
-## Still to rewrite (10 screens)
+All 31 screens now run on Java rules. Each is checked against the old screen code (kept as a test reference) by its
+`*DifferentialTest`. From VHCF01I onwards the testing is lighter: fixed scenarios against the old screen, about 20
+random runs for the screens that write data, and no deliberate breaks (a few were still run on VHCF01I, VHYT08I /
+VHYT11I and VHSC01I).
 
-These still run their old statement groups inside the middleware through the EGL engine.
-
-| Screen | Used for | Old files (in `MARIS_RUI/EGLSource/`) |
-|---|---|---|
-| VHCF01I | Car configuration: the components on a car, list and update (about 10,500 lines) | `MRSConfigureTracking/VHCF01I.egl` + Connections + RUIFunctions |
-| VHYT08I | Yard detail inquiry: a yard track of 30 car positions and its actions (about 12,700 lines) | `MRSYardTracking/VHYT08I.egl` + Connections + RUIFunctions |
-| VHYT11I | Yard detail update / car move (about 12,700 lines) | `MRSYardTracking/VHYT11I.egl` + Connections + RUIFunctions |
-| VHSC01I | Split a train into two | `MRSVehicleConsist/VHSC01I.egl` + Connections + RUIFunctions |
-| VHCC01I | Change a consist's cars | `MRSVehicleConsist/VHCC01I.egl` + ... |
-| VHCT01I | Clear a train | `MRSVehicleConsist/VHCT01I.egl` + ... |
-| VHMT01I | Make a train | `MRSVehicleConsist/VHMT01I.egl` + ... |
-| VHLT01I | Pseudo train lay-up | `MRSVehicleConsist/VHLT01I.egl` + ... |
-| VHTR01I | Pseudo train reconfigure | `MRSVehicleConsist/VHTR01I.egl` + ... |
-| VHCM01I | Combine trains (the largest) | `MRSVehicleConsist/VHCM01I.egl` + ... |
-
-The full status, including the other old-code dependencies still to remove, is in `docs/ENGINE_REMOVAL_STATUS.md`.
+The full status is in `docs/ENGINE_REMOVAL_STATUS.md`. A guard test (`NoOldScreenLogicInMainTest`) fails the build if
+the old screen engine or its screen files come back into the application.

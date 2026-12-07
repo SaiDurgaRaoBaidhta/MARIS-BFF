@@ -92,7 +92,7 @@ class YardTrackingShopMapsParityTest {
         Map<String, Object> print = null;
         for (Map<String, Object> w : (List<Map<String, Object>>) old.state().get("windows")) if (w.get("screen").equals("VHYT27I")) print = w;
         p.clear();
-        YardTrackingMap m = new YardTrackingShopMapsService(p.legacy(), p.messages(), Parity.bundle()).map(map);
+        YardTrackingMap m = new YardTrackingShopMapsService(p.legacy(), p.messages()).map(map);
         assertThat(m.screen()).isEqualTo(screen);
         assertThat(criteria(p.lastSent(program))).as("criteria").isEqualTo(criteria(oldSent));
         assertThat(shown).as("the old screen shows cars").isNotEmpty();

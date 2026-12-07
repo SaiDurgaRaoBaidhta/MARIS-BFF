@@ -2,7 +2,6 @@ package com.bart.maris.middleware.api.configtracking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bart.maris.middleware.domain.configqueries.ConfigQueriesRuleScreens;
 import com.bart.maris.middleware.domain.configtracking.ConfigTrackingCarService;
 import com.bart.maris.middleware.domain.configtracking.ConfigTrackingReportService;
 import com.bart.maris.middleware.engine.screen.RecordPart;
@@ -93,7 +92,7 @@ class ConfigTrackingParityTest {
     }
 
     private ConfigTrackingCarService api() {
-        return new ConfigTrackingCarService(new ConfigQueriesRuleScreens(Parity.bundle(), p.legacy(), p.messages(), p.clock, TERMINAL));
+        return new ConfigTrackingCarService(p.legacy(), p.clock, TERMINAL);
     }
 
     private Map<String, List<Map<String, Map<String, Object>>>> byProgram() {

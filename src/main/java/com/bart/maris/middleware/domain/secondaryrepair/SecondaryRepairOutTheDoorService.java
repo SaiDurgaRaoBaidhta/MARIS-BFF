@@ -8,12 +8,10 @@ import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.LegacyBusinessException;
 import com.bart.maris.middleware.domain.common.EglTexts;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import com.bart.maris.middleware.legacy.layout.FieldLayout;
-import com.bart.maris.middleware.legacy.layout.RecordLayout;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -53,7 +51,7 @@ public final class SecondaryRepairOutTheDoorService {
     private final int defaultDoc, defaultQtyOut, errorWidth, finalWidth, qtyInWidth;
     private final List<Integer> doneWidths = new ArrayList<>();
 
-    public SecondaryRepairOutTheDoorService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, ScreenBundle bundle, Clock clock) {
+    public SecondaryRepairOutTheDoorService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Clock clock) {
         this.programs = new Programs(legacy, messages);
         this.clock = clock;
         List<String> input = t.assignedUnder(RET, PKG, "FINAL-MESSAGE", "JOB-NO");
@@ -96,20 +94,21 @@ public final class SecondaryRepairOutTheDoorService {
 
         defaultDoc = t.assignedNumber("VHSR04IS-INIT", PKG, "SUB-JOB-DOC-NO").intValue();
         defaultQtyOut = t.assignedNumber("VHSR04IS-MOVE-VAL", PKG, "CNT-CMPNTS-OUT").intValue();
-        RecordLayout w = bundle.recordType("VHSR04IW", List.of(PKG));
-        errorWidth = width(w.fields(), "ERROR-MESSAGE-OCCR");
-        finalWidth = width(w.fields(), "FINAL-MESSAGE");
-        for (int i = 1; i <= 6; i++) doneWidths.add(width(w.fields(), "FINAL-MESSAGE-" + i));
-        qtyInWidth = width(bundle.recordType("VHSR04IW-X", List.of(PKG)).fields(), "CNT-CMPNTS-IN");
+        errorWidth = width("VHSR04IW", "ERROR-MESSAGE-OCCR");
+        finalWidth = width("VHSR04IW", "FINAL-MESSAGE");
+        for (int i = 1; i <= 6; i++) doneWidths.add(width("VHSR04IW", "FINAL-MESSAGE-" + i));
+        qtyInWidth = width("VHSR04IW-X", "CNT-CMPNTS-IN");
     }
 
-    private static int width(List<FieldLayout> fields, String name) {
-        for (FieldLayout f : fields) {
-            if (f.name().equalsIgnoreCase(name)) return f.length();
-            int w = width(f.children(), name);
-            if (w > 0) return w;
-        }
-        return 0;
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public SecondaryRepairOutTheDoorService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Object ignoredBundle, Clock clock) {
+        this(legacy, messages, t, clock);
+    }
+
+    /** the length of a (possibly nested) field of an old working record (0 when it has none), a constant of SecondaryRepairScreenData */
+    private static int width(String record, String name) {
+        return ScreenData.number(SecondaryRepairScreenData.DATA, "SecondaryRepairOutTheDoorService.width", record, PKG, name);
     }
 
     public record WorkType(String code, String description) {}

@@ -5,7 +5,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.util.ArrayList;
@@ -20,7 +19,6 @@ import java.util.Map;
  * its order (report 1 = SHOPSTAT ...); Display opens the report pages (shop status, car / status history).
  */
 public class YardQueriesReportsService {
-    private static final String PKG = "MrsYardTrackingQueries";
     /** report number (VHYT27IW.REPORT-INDEX) -> the program VHYT27IS-SUBMIT prints it with; 6 and 7 have none */
     private static final Map<Integer, String> PRINT = Map.of(1, "VHYT27A", 2, "VHYT27F", 3, "VHYT27C", 4, "VHYT27D", 5, "VHYT27E", 8, "VHYT27G");
 
@@ -28,11 +26,11 @@ public class YardQueriesReportsService {
     private final List<String> reports;
     private final String badRange, submitted;
 
-    public YardQueriesReportsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardQueriesReportsService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        this.reports = YardQueriesEgl.compared(screens, "VHYT27IS-BEGIN", PKG, "WHICH-REPORT");
-        this.badRange = screens.promptText("VHYT27I", "Message_Prompter1");
-        this.submitted = screens.promptText("VHYT27I", "Message_Prompter2");
+        this.reports = YardQueriesData.REPORTS;
+        this.badRange = YardQueriesData.BAD_RANGE;
+        this.submitted = YardQueriesData.SUBMITTED;
     }
 
     /** VHYT27IS-BEGIN: a list that fails is a warning and the others still load, as on the old screen */

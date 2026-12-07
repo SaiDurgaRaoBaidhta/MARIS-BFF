@@ -1,8 +1,7 @@
 package com.bart.maris.middleware.domain.incidents;
 
+import com.bart.maris.middleware.config.MarisProperties;
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.ScreenEngine;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -13,25 +12,25 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class IncidentsConfig {
     @Bean
-    IncidentScreens incidentScreens(ScreenBundle screens) {
-        return new IncidentScreens(screens);
+    IncidentScreens incidentScreens() {
+        return new IncidentScreens();
     }
 
     @Bean
-    IncidentsTrainService incidentsTrainService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, IncidentScreens incidentScreens,
-                                                Clock clock, ScreenEngine engine) {
-        return new IncidentsTrainService(legacy, messages, new EglTexts(screens), incidentScreens, clock, engine.terminalId());
+    IncidentsTrainService incidentsTrainService(LegacyProgramService legacy, MessageResolver messages, IncidentScreens incidentScreens,
+                                                Clock clock, MarisProperties props) {
+        return new IncidentsTrainService(legacy, messages, new EglTexts(), incidentScreens, clock, props.engine().terminalId());
     }
 
     @Bean
-    IncidentsRevenueService incidentsRevenueService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, IncidentScreens incidentScreens,
-                                                    IncidentsTrainService train, Clock clock, ScreenEngine engine) {
-        return new IncidentsRevenueService(legacy, messages, new EglTexts(screens), incidentScreens, train, clock, engine.terminalId());
+    IncidentsRevenueService incidentsRevenueService(LegacyProgramService legacy, MessageResolver messages, IncidentScreens incidentScreens,
+                                                    IncidentsTrainService train, Clock clock, MarisProperties props) {
+        return new IncidentsRevenueService(legacy, messages, new EglTexts(), incidentScreens, train, clock, props.engine().terminalId());
     }
 
     @Bean
-    IncidentsCarService incidentsCarService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, IncidentScreens incidentScreens,
-                                            Clock clock, ScreenEngine engine) {
-        return new IncidentsCarService(legacy, messages, new EglTexts(screens), incidentScreens, clock, engine.terminalId());
+    IncidentsCarService incidentsCarService(LegacyProgramService legacy, MessageResolver messages, IncidentScreens incidentScreens,
+                                            Clock clock, MarisProperties props) {
+        return new IncidentsCarService(legacy, messages, new EglTexts(), incidentScreens, clock, props.engine().terminalId());
     }
 }

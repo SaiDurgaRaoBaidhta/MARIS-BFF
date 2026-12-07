@@ -25,7 +25,7 @@ class TrainSwapDifferentialTest {
     }
 
     static ConsistMaintenanceService newApi(Differential d) {
-        return new ConsistMaintenanceService(new ConsistRuleScreens(Parity.bundle(), d.legacy(), d.messages(), d.clock, "MARIS-UI"), d.legacy(),
+        return new ConsistMaintenanceService(d.messages(), d.legacy(),
                 d.clock, "MARIS-UI");
     }
 

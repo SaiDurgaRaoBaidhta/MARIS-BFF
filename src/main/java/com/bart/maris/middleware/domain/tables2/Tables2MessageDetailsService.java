@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -26,9 +25,9 @@ public class Tables2MessageDetailsService {
             carDashInvalid, carDateRequired, carOrientationInvalid, carTsInvalid;
     private final String errUpdated, errUpdateError, errTsRequired, errCountRequired, errFunctionRequired, errDescRequired, errTypeRequired, errTsInvalid;
 
-    public Tables2MessageDetailsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public Tables2MessageDetailsService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        List<String> car = Tables2Egl.messages(screens, "VHCCS06IS_UPDATE", "MESG1", 10);
+        List<String> car = Tables2Egl.messages("VHCCS06IS_UPDATE", "MESG1", 10);
         carDateInvalid = car.get(0);
         carUpdated = car.get(1);
         carUpdateError = car.get(2);
@@ -39,8 +38,8 @@ public class Tables2MessageDetailsService {
         carDashInvalid = car.get(7);
         carDateRequired = car.get(8);
         carOrientationInvalid = car.get(9);
-        carTsInvalid = Tables2Egl.messages(screens, "VHCCS06IS_DELETE", "MESG1", 1).get(0);
-        List<String> err = Tables2Egl.messages(screens, "VHCCS07IS_UPDATE", "MESG1", 7);
+        carTsInvalid = Tables2Egl.messages("VHCCS06IS_DELETE", "MESG1", 1).get(0);
+        List<String> err = Tables2Egl.messages("VHCCS07IS_UPDATE", "MESG1", 7);
         errUpdated = err.get(0);
         errUpdateError = err.get(1);
         errTsRequired = err.get(2);
@@ -48,7 +47,13 @@ public class Tables2MessageDetailsService {
         errFunctionRequired = err.get(4);
         errDescRequired = err.get(5);
         errTypeRequired = err.get(6);
-        errTsInvalid = Tables2Egl.messages(screens, "VHCCS07IS_DELETE", "MESG1", 1).get(0);
+        errTsInvalid = Tables2Egl.messages("VHCCS07IS_DELETE", "MESG1", 1).get(0);
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public Tables2MessageDetailsService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle) {
+        this(legacy, messages);
     }
 
     /** VHCCS06IS_INIT / VHCCS07IS_INIT: one message (its time stamp) or the List's window (from, to) */

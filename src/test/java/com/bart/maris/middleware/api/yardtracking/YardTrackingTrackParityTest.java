@@ -40,7 +40,7 @@ class YardTrackingTrackParityTest {
     }
 
     static YardTrackingTrackService api(Parity p) {
-        return new YardTrackingTrackService(p.legacy(), p.messages(), Parity.bundle(), p.clock, TERMINAL);
+        return new YardTrackingTrackService(p.legacy(), p.messages(), TERMINAL);
     }
 
     static List<Object> sent(List<Map.Entry<String, Map<String, Map<String, Object>>>> calls, String program, String record) {

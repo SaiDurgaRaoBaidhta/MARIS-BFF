@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -28,7 +27,7 @@ public final class VehicleQueriesDncSheetService {
     private final LegacyProgramService legacy;
     private final String yes, no, blankId, reprintId, carProgramName, onlyOne, badCar, badChoice, printed, title;
 
-    public VehicleQueriesDncSheetService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, ScreenBundle bundle) {
+    public VehicleQueriesDncSheetService(LegacyProgramService legacy, MessageResolver messages, EglTexts t) {
         this.programs = new Programs(legacy, messages);
         this.legacy = legacy;
         List<String> choices = t.compared("VHDC01I-VALIDATE", PKG, "BLANK-FORM");      // == "Y" ... == "N"
@@ -36,12 +35,18 @@ public final class VehicleQueriesDncSheetService {
         no = choices.get(1);
         blankId = t.assigned("VHDC01IS-PRINT-BK", PKG, "REPT-ID", null);
         reprintId = t.assigned("VHDC01IS-PRINT-NBK", PKG, "REPT-ID", null);
-        carProgramName = VehicleQueriesProgramArguments.text(bundle, "VHDC01IS-VALID-CAR", PKG, "printDnC");
+        carProgramName = VehicleQueriesProgramArguments.text("VHDC01IS-VALID-CAR", PKG, "printDnC");
         onlyOne = t.triggeredPrompt("VHDC01I", "NO-BLANK-ERROR").strip();
         badCar = t.triggeredPrompt("VHDC01I", "ERROR-CAR").strip();
         badChoice = t.triggeredPrompt("VHDC01I", "ERROR-BLANK").strip();
         printed = t.triggeredPrompt("VHDC01I", "OK").strip();
         title = t.windowTitle("VHDC01I");
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public VehicleQueriesDncSheetService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Object ignoredBundle) {
+        this(legacy, messages, t);
     }
 
     public record Printer(String location, String vtam) {}
