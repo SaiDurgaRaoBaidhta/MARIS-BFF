@@ -1,6 +1,5 @@
 package com.bart.maris.middleware.domain.tables2;
 
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -11,12 +10,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class Tables2Config {
     @Bean
-    Tables2MessagesService tables2MessagesService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock) {
-        return new Tables2MessagesService(legacy, messages, screens, clock);
+    Tables2MessagesService tables2MessagesService(LegacyProgramService legacy, MessageResolver messages, Clock clock) {
+        return new Tables2MessagesService(legacy, messages, clock);
     }
 
     @Bean
-    Tables2MessageDetailsService tables2MessageDetailsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new Tables2MessageDetailsService(legacy, messages, screens);
+    Tables2MessageDetailsService tables2MessageDetailsService(LegacyProgramService legacy, MessageResolver messages) {
+        return new Tables2MessageDetailsService(legacy, messages);
     }
 }

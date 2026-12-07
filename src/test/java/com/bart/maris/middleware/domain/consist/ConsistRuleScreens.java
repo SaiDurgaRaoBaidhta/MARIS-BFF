@@ -24,9 +24,6 @@ public final class ConsistRuleScreens {
         public static Step on(String widget, String event) { return new Step(widget, event, null); }
     }
 
-    /** a question box the screen asks; the caller answers by sending {@code answers: {name: true|false}} */
-    public record Question(String name, String text) {}
-
     /** what the screen shows after the steps: the fields asked for, its message boxes, and an open question */
     public record View(Map<String, String> fields, List<String> notices, Question question, List<String> programs) {
         public String field(String widget) { return fields.getOrDefault(widget, ""); }
@@ -74,6 +71,11 @@ public final class ConsistRuleScreens {
             else logic.fire(s.widget(), s.event());
         }
         return view(logic, show);
+    }
+
+    /** an XXM0I message box's text: the message code resolved with its inserts */
+    public String message(String code, List<String> inserts) {
+        return messages.resolve(code, inserts).text();
     }
 
     /** what the logic's screen shows now */

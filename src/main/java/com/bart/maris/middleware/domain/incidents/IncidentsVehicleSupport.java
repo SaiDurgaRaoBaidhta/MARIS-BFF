@@ -5,8 +5,7 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.common.EglTexts;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.egl.Ast;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.layout.FieldLayout;
 import com.bart.maris.middleware.legacy.layout.RecordLayout;
@@ -23,12 +22,14 @@ import java.util.Map;
 public final class IncidentsVehicleSupport {
     static final String PKG = "MRSVehicleIncident";
 
-    private final ScreenBundle bundle;
-    private final EglTexts texts;
+    private final EglTexts texts = new EglTexts();
 
-    IncidentsVehicleSupport(ScreenBundle bundle) {
-        this.bundle = bundle;
-        this.texts = new EglTexts(bundle);
+    IncidentsVehicleSupport() {
+    }
+
+    /** a working / program record of the vehicle incident screens (old layout, a constant of IncidentsScreenData) */
+    private static RecordLayout record(String record) {
+        return ScreenData.record(ScreenData.get(IncidentsScreenData.DATA, "IncidentsVehicleSupport.record", record, PKG));
     }
 
     EglTexts texts() {
@@ -37,8 +38,7 @@ public final class IncidentsVehicleSupport {
 
     /** the length of a (possibly nested) field of a working record, e.g. VHINC08IW-TRIGGER SUCCESS-MESSAGE-3 */
     int length(String record, String field) {
-        RecordLayout r = bundle.recordType(record, List.of(PKG));
-        if (r == null) throw new IllegalStateException("record " + record + " not found");
+        RecordLayout r = record(record);
         FieldLayout f = find(r.fields(), field);
         if (f == null) throw new IllegalStateException(record + " has no field " + field);
         return f.length();
@@ -47,8 +47,8 @@ public final class IncidentsVehicleSupport {
     /** a group field of a program record (decoded as its parts) as the one text the old screen moves, e.g. INCD-NO */
     String group(String record, String json, Object value) {
         if (!(value instanceof Map<?, ?> m)) return value == null ? "" : value.toString().strip();
-        RecordLayout r = bundle.recordType(record, List.of(PKG));
-        FieldLayout f = r == null ? null : findJson(r.fields(), json);
+        RecordLayout r = record(record);
+        FieldLayout f = findJson(r.fields(), json);
         if (f == null) throw new IllegalStateException(record + " has no field " + json);
         return parts(f, m).strip();
     }
@@ -138,28 +138,7 @@ public final class IncidentsVehicleSupport {
 
     /** the first text tested with "in" against an array in a statement group, e.g. "pbtRevenueFixIncident" in PART-NAME */
     String inText(String function) {
-        Ast.Function f = bundle.function(function, PKG);
-        if (f == null) throw new IllegalStateException("function " + function + " not found");
-        String s = inText(f.body());
-        if (s == null) throw new IllegalStateException(function + " tests no text with in");
-        return s;
-    }
-
-    private static String inText(List<Ast.Stmt> stmts) {
-        for (Ast.Stmt s : stmts) {
-            String r = switch (s) {
-                case Ast.If i -> i.cond() instanceof Ast.InTest t && t.value() instanceof Ast.Str str ? str.value().strip()
-                        : first(inText(i.then()), inText(i.otherwise()));
-                case Ast.Try t -> inText(t.body());
-                default -> null;
-            };
-            if (r != null) return r;
-        }
-        return null;
-    }
-
-    private static String first(String a, String b) {
-        return a != null ? a : b;
+        return ScreenData.text(IncidentsScreenData.DATA, "IncidentsVehicleSupport.inText", function, PKG);
     }
 
     /** a text per tested value: for each "if (FIELD == value)" of a statement group (nested else-ifs too), what it assigns */

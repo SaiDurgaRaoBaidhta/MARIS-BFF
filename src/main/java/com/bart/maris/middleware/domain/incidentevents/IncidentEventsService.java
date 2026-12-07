@@ -23,7 +23,8 @@ import java.util.Map;
 /**
  * Event and incident log (old screens VHIE01I log, VHIE02I its printer selection, VHIE06I consist look-up). Rules from
  * MARIS_RUI/EGLSource/MRSVehicleIncdEvent/RUIFunctions.egl: VHIE01IS-REVTIME, -DATE-CK, -GET-DATA, VHIE02IS-SUBMIT,
- * VHIE06-CAR-NO, VHIE06IS-CON. Read-only except the print request.
+ * VHIE06-CAR-NO, VHIE06IS-CON, and VHIE03IS-PRINT (the work sheet's print through the same printer window). Read-only
+ * except the print requests.
  */
 public class IncidentEventsService {
     private static final String PKG = "MRSVehicleIncdEvent";
@@ -132,6 +133,23 @@ public class IncidentEventsService {
         crit.put("dateReptFrom", MDY.format(range[0]));
         crit.put("dateReptTo", MDY.format(range[1]));
         programs.run("VHIE02A", Map.of("VHIE02A_CRIT", crit));
+        return submitted;
+    }
+
+    /**
+     * The work sheet's Print (old VHIE03I Print -> VHIE03IS-PRINT -> printer window VHIE02I -> VHIE02IS-SUBMIT with
+     * REPORT-INDEX 2, program VHIE02B). VHIE03IS-PRINT sends the report "VHIE03I" and, as both dates, the work sheet's
+     * TO-DATE: the revenue date VHIE03IS-REVTIME worked out (VHIE01B), shown MM-DD-YYYY.
+     */
+    public String printWorksheet(String printer) {
+        if (printer == null || printer.isBlank()) throw new InvalidRequestException("Select a printer.");
+        String day = MDY.format(LocalDate.parse(revenueDate().revenueDate().strip(), ISO));
+        Map<String, Object> crit = new LinkedHashMap<>();
+        crit.put("reptType", "VHIE03I");                                      // VHIE03IS-PRINT: WHICH-REPORT = "VHIE03I"
+        crit.put("reptCd", printer.strip());
+        crit.put("dateReptFrom", day);
+        crit.put("dateReptTo", day);
+        programs.run("VHIE02B", Map.of("VHIE02B_CRIT", crit));
         return submitted;
     }
 

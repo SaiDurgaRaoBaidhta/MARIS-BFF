@@ -7,8 +7,8 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.LegacyBusinessException;
 import com.bart.maris.middleware.domain.common.EglTexts;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -43,23 +43,23 @@ public final class VehicleMaintCarService {
     private final List<String> privilegedGroups, addCarTypes, addRequired, changeCompared;
     private final String missing, badType, added, addFailed, carNotFound, noChange, updated, updateFailed;
 
-    public VehicleMaintCarService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, ScreenBundle bundle, Clock clock, String terminal) {
+    public VehicleMaintCarService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Clock clock, String terminal) {
         this.programs = new Programs(legacy, messages);
         this.t = t;
         this.clock = clock;
         this.terminal = terminal;
-        VehicleMaintScreenFields f = new VehicleMaintScreenFields(bundle, PKG);
-        addLayout = bundle.recordType("VHVM1A3_DATA", List.of(PKG));
-        carLayout = bundle.recordType("VHVM1A5_DATA", List.of(PKG));
+        VehicleMaintScreenFields f = new VehicleMaintScreenFields(PKG);
+        addLayout = layout("VHVM1A3_DATA");
+        carLayout = layout("VHVM1A5_DATA");
         f.bound(ADD, "VHVM1A3_DATA").forEach((w, j) -> addFields.putIfAbsent(j, w));
         f.bound(CHANGE, "VHVM1A5_DATA").forEach((w, j) -> changeFields.putIfAbsent(j, w));
-        addFields.put("cameraCd", cameraWidget(bundle, ADD));
-        changeFields.put("cameraCd", cameraWidget(bundle, CHANGE));
+        addFields.put("cameraCd", cameraWidget(ADD));
+        changeFields.put("cameraCd", cameraWidget(CHANGE));
         lockedWidgets = f.disabledBy(CHANGE, "DISABLE");
         privilegedGroups = t.compared("VHVM03I-DBMAINT", PKG, "USER-GROUP");
         addCarTypes = t.compared("VHVM02IW-CARTYPE", PKG, "CAR-TYPE");
-        addRequired = required(bundle);
-        changeCompared = VehicleMaintEgl.comparedFields(bundle, "VHVM03I-PRE-UP", PKG, "VHVM1A5_DATA", "VHVM1A5_CRIT");
+        addRequired = required();
+        changeCompared = VehicleMaintEgl.comparedFields("VHVM03I-PRE-UP", PKG, "VHVM1A5_DATA", "VHVM1A5_CRIT");
         missing = t.triggeredPrompt(ADD, "MISSING-DATA");
         badType = t.triggeredPrompt(ADD, "BAD-TYPE");
         added = t.triggeredPrompt(ADD, "GOOD");
@@ -70,20 +70,26 @@ public final class VehicleMaintCarService {
         updateFailed = t.triggeredPrompt(CHANGE, "BAD");
     }
 
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public VehicleMaintCarService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Object ignoredBundle, Clock clock, String terminal) {
+        this(legacy, messages, t, clock, terminal);
+    }
+
     /** the camera list's widget: its selected row feeds VHVM02IW DATA_ROW, whose CAMERA-CD is the car's camera code */
-    private static String cameraWidget(ScreenBundle bundle, String screen) {
-        for (var c : bundle.screen(screen).path("connections")) {
-            var a = c.path("a");
-            if (a.path(0).path("id").asText().startsWith("screen.") && a.path(2).path("id").asText().equals("VHVM02IW")
-                    && a.path(3).asText().equals("DATA_ROW data")) return a.path(0).path("id").asText().substring(7);
-        }
-        throw new IllegalStateException(screen + " has no camera list");
+    private static String cameraWidget(String screen) {
+        return ScreenData.text(VehicleMaintScreenData.DATA, "VehicleMaintCarService.cameraWidget", screen);
+    }
+
+    /** an old record layout of the screens (a constant of VehicleMaintScreenData) */
+    private static RecordLayout layout(String record) {
+        return ScreenData.record(ScreenData.get(VehicleMaintScreenData.DATA, "VehicleMaintCarService.layout", record, PKG));
     }
 
     /** VHVM02IS-PRE-ADD: the fields that must not be blank, in the order it tests them */
-    private List<String> required(ScreenBundle bundle) {
+    private List<String> required() {
         List<String> out = new ArrayList<>();
-        for (String egl : VehicleMaintEgl.testedFields(bundle, "VHVM02IS-PRE-ADD", PKG, "VHVM1A3_DATA")) {
+        for (String egl : VehicleMaintEgl.testedFields("VHVM02IS-PRE-ADD", PKG, "VHVM1A3_DATA")) {
             String j = VehicleMaintScreenFields.json(addLayout, egl);
             if (j != null && !out.contains(j)) out.add(j);
         }

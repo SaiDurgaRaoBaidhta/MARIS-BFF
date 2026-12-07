@@ -63,7 +63,7 @@ class ConsistReconfigureParityTest {
     }
 
     static ConsistReconfigureService api(Parity p) {
-        return new ConsistReconfigureService(Parity.bundle(), p.legacy(), p.messages(), p.clock, ConsistLayUpParityTest.TERMINAL);
+        return new ConsistReconfigureService(p.legacy(), p.messages(), p.clock, ConsistLayUpParityTest.TERMINAL);
     }
 
     @SuppressWarnings("unchecked")

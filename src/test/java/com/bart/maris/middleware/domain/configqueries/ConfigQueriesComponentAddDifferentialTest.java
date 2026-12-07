@@ -33,8 +33,8 @@ class ConfigQueriesComponentAddDifferentialTest {
 
     @Test
     void textsAreTheScreensOwn() {
-        assertThat(ComponentAddRules.ACTIONS).isEqualTo(ConfigQueriesEgl.listItems(Parity.bundle(), "VHCF21I", "Drop-down_List3"));
-        assertThat(ComponentAddRules.SUCCESS).isEqualTo(ConfigQueriesEgl.assignedTexts(Parity.bundle(), "VHCF21I-ADD", "MRSConfigurTrackQuery", "MSG").get(0).strip());
+        assertThat(ComponentAddRules.ACTIONS).isEqualTo(ConfigQueriesEglBundle.listItems(Parity.bundle(), "VHCF21I", "Drop-down_List3"));
+        assertThat(ComponentAddRules.SUCCESS).isEqualTo(ConfigQueriesEglBundle.assignedTexts(Parity.bundle(), "VHCF21I-ADD", "MRSConfigurTrackQuery", "MSG").get(0).strip());
     }
 
     @Test

@@ -1,10 +1,11 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.LegacyBackend;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import java.time.Clock;
+import com.bart.maris.rules.Backend;
+import com.bart.maris.rules.yardtracking.TrackRules;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,33 +17,32 @@ import java.util.Map;
  * the tracks whose order can be fixed (VHYT08F, VHYT08H), the car types' orientation marks (VHYT08C), the cars on the
  * track (VHYT08A), the user group's yard (VHYT08D) and button access (VH01A02); and the buttons pressed after clicking
  * positions: Change Reason (opens VHYT06I), Fix Order (opens VHYT14I), Move Car (VHYT08G, writes) and Move Yrd (opens
- * VHIC03I). The screen's own statement groups do the work (they are thousands of lines of per-position branches), run by
- * {@link YardTrackingTrackScreenLogic} in the order the old window runs them.
+ * VHIC03I). The screen's rules are {@link TrackRules}; this service opens the window like the old one, clicks the
+ * positions, presses the button and reads the result, keeping which buttons the steps enabled or disabled.
  */
 public final class YardTrackingTrackService {
-    static final String SCREEN = "VHYT08I", PKG = "MRSYardTracking";
     private static final int SLOTS = 30;
 
-    private final ScreenBundle screens;
-    private final LegacyProgramService legacy;
-    private final MessageResolver messages;
-    private final Clock clock;
-    private final String terminal;
-    private final String plainColor, plainStatusColor;
-    private final Map<String, String> buttons = new LinkedHashMap<>();
+    /** a car not marked (VHYT08IS-CAR-COLOR), a GO / USABLE status (VHYT08I-LOAD-DATA) */
+    private static final String PLAIN_COLOR = "GREY80", PLAIN_STATUS_COLOR = "BLACK";
+    /** the buttons by action, with the old window's captions */
+    private static final Map<String, String> BUTTONS = new LinkedHashMap<>();
 
-    public YardTrackingTrackService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock, String terminal) {
-        this.screens = screens;
-        this.legacy = legacy;
+    static {
+        BUTTONS.put("change-reason", "Change Reason");
+        BUTTONS.put("fix-order", "Fix Order");
+        BUTTONS.put("move-car", "Move Car");
+        BUTTONS.put("move-yard", "Move Yrd");
+    }
+
+    private final Backend backend;
+    private final MessageResolver messages;
+    private final String terminal;
+
+    public YardTrackingTrackService(LegacyProgramService legacy, MessageResolver messages, String terminal) {
+        this.backend = new LegacyBackend(legacy);
         this.messages = messages;
-        this.clock = clock;
         this.terminal = terminal == null ? "" : terminal;
-        plainColor = YardTrackingTrackEgl.first(screens, "VHYT08IS-CAR-COLOR", PKG, "CAR-1-COLOR");                // a car not marked
-        plainStatusColor = YardTrackingTrackEgl.first(screens, "VHYT08I-LOAD-DATA", PKG, "CAR-1-STAT-COLOR");       // a GO / USABLE status
-        buttons.put("change-reason", YardTrackingTrackEgl.caption(screens, SCREEN, "Push_Button1"));
-        buttons.put("fix-order", YardTrackingTrackEgl.caption(screens, SCREEN, "Push_Button412"));
-        buttons.put("move-car", YardTrackingTrackEgl.caption(screens, SCREEN, "Push_Button42"));
-        buttons.put("move-yard", YardTrackingTrackEgl.caption(screens, SCREEN, "Push_Button41"));
     }
 
     /** the old window as it opens for a yard and track (VHYT08IW-PASSVALUE), then paged forward to {@code page} */
@@ -54,13 +54,13 @@ public final class YardTrackingTrackService {
     /** positions clicked on a page, then a button: what the old window does */
     public YardTrackingTrack.Result act(YardTrackingTrack.Action a, String group) {
         String action = a.action() == null ? "" : a.action().strip().toLowerCase(Locale.ROOT);
-        if (!buttons.containsKey(action)) throw new InvalidRequestException("action is one of " + String.join(", ", buttons.keySet()));
+        if (!BUTTONS.containsKey(action)) throw new InvalidRequestException("action is one of " + String.join(", ", BUTTONS.keySet()));
         Session s = open(a.yard(), a.subLocation(), a.page(), group);
         for (Integer slot : a.slots() == null ? List.<Integer>of() : a.slots()) {
             if (slot == null || slot < 1 || slot > SLOTS) throw new InvalidRequestException("a position button is 1 to " + SLOTS);
             s.l.store("VHYT08IW-TRIGGER", "ENABLE-FIX", "");
             s.l.store("VHYT08IW-TRIGGER", "DISABLE-FIX", "");
-            s.step("VHYT08IW-TRIGGER", "CHANGE", () -> s.l.run("VHYT08IS-POS-" + slot));
+            s.step("VHYT08IW-TRIGGER", "CHANGE", () -> s.l.click(slot));
             s.fixEnabled = s.changed("VHYT08IW-TRIGGER", "FIX", s.fixEnabled);
         }
         boolean enabled = switch (action) {
@@ -69,20 +69,20 @@ public final class YardTrackingTrackService {
             case "move-car" -> s.moveCarEnabled;
             default -> s.moveYardEnabled;
         };
-        if (!enabled) throw new InvalidRequestException(buttons.get(action) + " is not available for this selection.");
-        s.l.opened.clear();
+        if (!enabled) throw new InvalidRequestException(BUTTONS.get(action) + " is not available for this selection.");
+        s.l.opened().clear();
         s.l.store("VHYT08IW-MESSAGE", "MESSAGE", "");
         switch (action) {
-            case "change-reason" -> s.l.run("VHYT08IS-CHANGE");
-            case "fix-order" -> { s.l.run("VHYT08IS-MOVE"); s.l.run("VHYTIS-ACCES-FIX"); }
+            case "change-reason" -> s.l.changeReason();
+            case "fix-order" -> { s.l.move(); s.l.accessFix(); }
             case "move-car" -> {
                 s.l.store("VHYT08IW-PASSVALUE", "YRD-SUB-LOC-TO", a.toLocation() == null ? "" : a.toLocation().strip());
-                s.l.run("VHYT08IS-MOVE");
-                s.l.run("VHYTIS-ACCES-CAR");
+                s.l.move();
+                s.l.accessCar();
             }
-            default -> { s.l.run("VHYT08IS-MOVE"); s.l.run("VHYTIS-ACCES-MOVE"); }
+            default -> { s.l.move(); s.l.accessMove(); }
         }
-        String opens = s.l.opened.isEmpty() ? null : s.l.opened.get(s.l.opened.size() - 1);
+        String opens = s.l.opened().isEmpty() ? null : s.l.opened().get(s.l.opened().size() - 1);
         Map<String, Object> with = new LinkedHashMap<>();
         if ("VHYT06I".equals(opens)) {                                     // the values VHYT08I connects into VHYT06IW-PASSVALUE
             with.put("yrdTrkgYrd", s.text("VHYT08IW-PASSVALUE", "YRD_TRKG_YRD"));
@@ -106,12 +106,12 @@ public final class YardTrackingTrackService {
     private Session open(String yard, String subLocation, Integer page, String group) {
         String y = yard == null ? "" : yard.strip().toUpperCase(Locale.ROOT), t = subLocation == null ? "" : subLocation.strip().toUpperCase(Locale.ROOT);
         if (y.isEmpty() || t.isEmpty()) throw new InvalidRequestException("A yard and a track are required.");
-        Session s = new Session(new YardTrackingTrackScreenLogic(screens, SCREEN, legacy, clock));
+        Session s = new Session(new TrackRules(backend));
         s.l.store("VH01A01_DATA", "USER-GROUP", group == null ? "" : group);           // what the opening window connects in
         s.l.store("VH01A01_DATA", "TERM-ID", terminal);
         s.l.store("VHYT08IW-PASSVALUE", "YRD_TRKG_YRD", y);
         s.l.store("VHYT08IW-PASSVALUE", "YRD-SUB-LOC", t);
-        s.step("VHYT08IW-TRIGGER", "CHANGE", () -> s.l.run("VHYT08IS-CK-USER"));      // aboutToOpenWidget, and what it chains
+        s.step("VHYT08IW-TRIGGER", "CHANGE", s.l::open);                              // aboutToOpenWidget, and what it chains
         s.pages();
         s.fixEnabled = s.changed("VHYT08IW-TRIGGER", "FIX", s.changed("VHYTIW-BUTTOM", "FIX", false));
         s.moveCarEnabled = s.changed("VHYTIW-BUTTOM", "MOVECAR", false);
@@ -119,7 +119,7 @@ public final class YardTrackingTrackService {
         int want = page == null || page < 1 ? 1 : page;
         while (s.page < want && s.next) {
             s.clearPaging();
-            s.l.run("VHYT08IS-NXT");
+            s.l.next();
             s.pages();
             s.page++;
         }
@@ -138,12 +138,12 @@ public final class YardTrackingTrackService {
 
     /** one run of the old window, with the enable / disable events it raised so far */
     private final class Session {
-        final YardTrackingTrackScreenLogic l;
+        final Rules l;
         int page = 1;
         boolean previous, next, changeEnabled, fixEnabled, moveCarEnabled, moveYardEnabled;
 
-        Session(YardTrackingTrackScreenLogic l) {
-            this.l = l;
+        Session(TrackRules rules) {
+            this.l = new Rules(rules);
         }
 
         String text(String rec, String field, int... index) {
@@ -181,7 +181,7 @@ public final class YardTrackingTrackService {
                 out.add(new YardTrackingTrack.Position(n, (int) l.number("VHYT08IW-3", "LABEL-" + n + "-CENTER"), text("VHYT08IW-1", "CAR-NO-" + n),
                         text("VHYT08IW-1", "CAR-NO-" + n + "-CENTER").strip(), text("VHYT08IW-1", "CON-" + n).strip(), text("VHYT08IW-1", "VEH-STAT-" + n),
                         text("VHYT08IW-1", "VEH-STAT-PREV-" + n), text("VHYT08IW-1", "HOME-YRD-" + n),
-                        !color.isBlank() && !color.equalsIgnoreCase(plainColor), !statColor.isBlank() && !statColor.equalsIgnoreCase(plainStatusColor)));
+                        !color.isBlank() && !color.equalsIgnoreCase(PLAIN_COLOR), !statColor.isBlank() && !statColor.equalsIgnoreCase(PLAIN_STATUS_COLOR)));
             }
             List<YardTrackingTrack.Location> locations = new ArrayList<>();
             long shops = l.number("VHYT08IW-CNT", "SHOP-ROW-CNT");
@@ -189,17 +189,39 @@ public final class YardTrackingTrackService {
                 locations.add(new YardTrackingTrack.Location(text("VHYT08F_DATA", "YRD-SUB-LOC", i).strip(), text("VHYT08F_DATA", "YRD-SUB-LOC-DESC", i).strip()));
             }
             String message = text("VHYT08IW-MESSAGE", "MESSAGE");
-            String code = "";
-            try { code = text("XXMESSAGE", "UMSGCODE"); } catch (IllegalArgumentException none) { /* the screen has no message record */ }
-            if (message.isBlank() && !code.isBlank()) {
-                List<String> ins = new ArrayList<>();
-                for (int i = 1; i <= 3; i++) ins.add(text("XXMESSAGE", "UMSGINS", i));
-                message = messages.resolve(code, ins).text();
-            }
+            String code = l.rules.messageCode();
+            if (message.isBlank() && !code.isBlank()) message = messages.resolve(code, l.rules.messageInserts()).text();
             return new YardTrackingTrack.Track(text("VHYT08IW-2", "YRD").strip(), text("VHYT08IW-2", "YRD-DESC").strip(), text("VHYT08IW-2", "SUB-LOC").strip(),
                     text("VHYT08IW-2", "YRD-SUB-LOC-DESC").strip(), (text("VHYT08IW-PSEUDO-X", "PSEUDO-LABEL-1").strip() + " "
                     + text("VHYT08IW-PSEUDO-X", "PSEUDO-LABEL-2").strip()).strip(), page, previous, next, out, locations,
                     "Y".equals(text("VHYT08IW-PASSVALUE", "USER-OK")), moveCarEnabled, moveYardEnabled, fixEnabled, message);
         }
+    }
+
+    /** the rules with the record access the service needs: a field's text or number, and a store before a step */
+    private record Rules(TrackRules rules) {
+        List<String> opened() { return rules.opened; }
+
+        void open() { rules.open(); }
+
+        void next() { rules.next(); }
+
+        void click(int slot) { rules.click(slot); }
+
+        void changeReason() { rules.changeReason(); }
+
+        void move() { rules.move(); }
+
+        void accessFix() { rules.accessFix(); }
+
+        void accessCar() { rules.accessCar(); }
+
+        void accessMove() { rules.accessMove(); }
+
+        String text(String rec, String field, int... index) { return rules.record(rec).text(field, index); }
+
+        long number(String rec, String field, int... index) { return rules.record(rec).n(field, index); }
+
+        void store(String rec, String field, Object value) { rules.record(rec).set(field, value); }
     }
 }

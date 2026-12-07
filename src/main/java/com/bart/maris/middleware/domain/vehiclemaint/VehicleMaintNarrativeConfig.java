@@ -1,8 +1,7 @@
 package com.bart.maris.middleware.domain.vehiclemaint;
 
+import com.bart.maris.middleware.config.MarisProperties;
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.ScreenEngine;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class VehicleMaintNarrativeConfig {
     @Bean
-    VehicleMaintNarrativeService vehicleMaintNarrativeService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, ScreenEngine engine) {
-        return new VehicleMaintNarrativeService(legacy, messages, new EglTexts(screens), engine.terminalId());
+    VehicleMaintNarrativeService vehicleMaintNarrativeService(LegacyProgramService legacy, MessageResolver messages, MarisProperties props) {
+        return new VehicleMaintNarrativeService(legacy, messages, new EglTexts(), props.engine().terminalId());
     }
 }

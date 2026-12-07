@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.incidentevents;
 
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import java.time.Clock;
@@ -12,17 +11,17 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class IncidentEventsConfig {
     @Bean
-    IncidentEventsService incidentEventsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock) {
-        return new IncidentEventsService(legacy, messages, new EglTexts(screens), clock);
+    IncidentEventsService incidentEventsService(LegacyProgramService legacy, MessageResolver messages, Clock clock) {
+        return new IncidentEventsService(legacy, messages, new EglTexts(), clock);
     }
 
     @Bean
-    IncidentEventsWorksheetService incidentEventsWorksheetService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new IncidentEventsWorksheetService(legacy, messages, new EglTexts(screens), screens);
+    IncidentEventsWorksheetService incidentEventsWorksheetService(LegacyProgramService legacy, MessageResolver messages) {
+        return new IncidentEventsWorksheetService(legacy, messages, new EglTexts());
     }
 
     @Bean
-    IncidentEventsSymptomHistoryService incidentEventsSymptomHistoryService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new IncidentEventsSymptomHistoryService(legacy, messages, new EglTexts(screens));
+    IncidentEventsSymptomHistoryService incidentEventsSymptomHistoryService(LegacyProgramService legacy, MessageResolver messages) {
+        return new IncidentEventsSymptomHistoryService(legacy, messages, new EglTexts());
     }
 }

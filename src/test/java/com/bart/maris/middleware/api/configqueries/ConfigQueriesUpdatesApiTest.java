@@ -2,7 +2,7 @@ package com.bart.maris.middleware.api.configqueries;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bart.maris.middleware.domain.configqueries.ConfigQueriesEgl;
+import com.bart.maris.middleware.domain.configqueries.ConfigQueriesEglBundle;
 import com.bart.maris.middleware.support.ApiTestBase;
 import com.bart.maris.middleware.support.Parity;
 import java.util.List;
@@ -41,7 +41,7 @@ class ConfigQueriesUpdatesApiTest extends ApiTestBase {
         Answer a = post("/api/v1/config-queries/serial-add", Map.of("componentType", "AXLE", "stock", "12-34-56789", "serial", "SN9", "date", "11-01-2025"));
         assertThat(a.status()).isEqualTo(200);
         assertThat(a.body().get("added").asBoolean()).isTrue();
-        assertThat(a.body().get("message").asText()).isEqualTo(ConfigQueriesEgl.assignedTexts(Parity.bundle(), "VHCF21I-ADD", PKG, "MSG").get(0).strip());
+        assertThat(a.body().get("message").asText()).isEqualTo(ConfigQueriesEglBundle.assignedTexts(Parity.bundle(), "VHCF21I-ADD", PKG, "MSG").get(0).strip());
         assertThat(called()).containsSubsequence("VHCF21C", "VHCF21E", "VHCF21D");
         @SuppressWarnings("unchecked") Map<String, Object> row = ((List<Map<String, Object>>) inserted.get().get("dataRow")).get(0);
         assertThat(row).containsEntry("stockNo", "123456789").containsEntry("cmpntSerialNo", "SN9").containsEntry("serialStat", "STO")
@@ -54,7 +54,7 @@ class ConfigQueriesUpdatesApiTest extends ApiTestBase {
         serialBackend(0);
         Answer a = post("/api/v1/config-queries/serial-add", Map.of("componentType", "AXLE", "stock", "12-34-56789", "serial", "SN9", "date", "11-01-2025"));
         assertThat(a.body().get("added").asBoolean()).isFalse();
-        assertThat(a.body().get("message").asText()).isEqualTo(ConfigQueriesEgl.assignedTexts(Parity.bundle(), "VHCF21I-UPDATE", PKG, "MSG").get(0).strip());
+        assertThat(a.body().get("message").asText()).isEqualTo(ConfigQueriesEglBundle.assignedTexts(Parity.bundle(), "VHCF21I-UPDATE", PKG, "MSG").get(0).strip());
         assertThat(called()).doesNotContain("VHCF21D");
     }
 

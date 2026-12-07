@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -19,7 +18,7 @@ import java.util.Map;
  * The pseudo status train (MARIS_RUI/EGLSource/MRSYardTracking, old VHYT09I) and its printer window (VHYT01I). The rules
  * are the old screen's: VHYT09IS-INIT (yards from VHYT09A plus "ALL"), VHYT09IS-GET-DATA (the yard's consists from VHYT09B,
  * their cars from VHYT09C, merged by VHYT09IS-MOVE-DATA in order, coloured by VHYT09IS-COLOR), VHYT01IS-INIT-X (printers,
- * WS70A01) and VHYT01IS-SUBMIT (VHYT01A). All texts are read from the EGL.
+ * WS70A01) and VHYT01IS-SUBMIT (VHYT01A). All texts are the old screen's (YardTrackingPseudoData).
  */
 public class YardTrackingPseudoTrainService {
     static final String PKG = "MRSYardTracking";
@@ -29,22 +28,20 @@ public class YardTrackingPseudoTrainService {
     private final List<String> serviceable;
     private final int pageSize;
 
-    public YardTrackingPseudoTrainService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardTrackingPseudoTrainService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        all = YardTrackingPseudoEgl.first(screens, "VHYT09IS-INIT", PKG, "YRD");
+        all = YardTrackingPseudoData.ALL;
         // VHYT09IS-INIT first blanks FINAL-MESSAGE, then sets the prompt
-        opening = YardTrackingPseudoEgl.assigned(screens, "VHYT09IS-INIT", PKG, "FINAL-MESSAGE").stream().filter(t -> !t.isBlank()).findFirst().orElseThrow();
-        allFrom = YardTrackingPseudoEgl.first(screens, "VHYT09IS-GET-DATA", PKG, "FR-YRD-TRKG-YRD");
-        allTo = YardTrackingPseudoEgl.first(screens, "VHYT09IS-GET-DATA", PKG, "TO-YRD-TRKG-YRD");
-        List<String> tails = YardTrackingPseudoEgl.assigned(screens, "VHYT09IS-GET-DATA", PKG, "FINAL-MSG-2");
-        selected = tails.get(0);
-        noConsist = tails.get(1);
-        changed = YardTrackingPseudoEgl.first(screens, "VHYT09IS-MOVE-DATA", PKG, "FINAL-MESSAGE");
-        List<String> colours = YardTrackingPseudoEgl.assigned(screens, "VHYT09IS-COLOR", PKG, "COLOR-1");
-        red = colours.get(0);
-        black = colours.get(1);
-        serviceable = YardTrackingPseudoEgl.compared(screens, "VHYT09IS-COLOR", PKG).stream().map(String::strip).toList();
-        pageSize = YardTrackingPseudoEgl.divisor(screens, "VHYT09IS-PAGE-CNT", PKG);
+        opening = YardTrackingPseudoData.OPENING;
+        allFrom = YardTrackingPseudoData.ALL_FROM;
+        allTo = YardTrackingPseudoData.ALL_TO;
+        selected = YardTrackingPseudoData.SELECTED;
+        noConsist = YardTrackingPseudoData.NO_CONSIST;
+        changed = YardTrackingPseudoData.CHANGED;
+        red = YardTrackingPseudoData.RED;
+        black = YardTrackingPseudoData.BLACK;
+        serviceable = YardTrackingPseudoData.SERVICEABLE;
+        pageSize = YardTrackingPseudoData.PAGE_SIZE;
     }
 
     /** VHYT09IS-INIT: the yards (VHYT09A, then "ALL") and the yard shown first (the one passed in, else the first yard) */

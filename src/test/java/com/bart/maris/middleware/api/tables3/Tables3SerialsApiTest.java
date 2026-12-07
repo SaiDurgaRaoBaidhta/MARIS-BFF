@@ -2,7 +2,7 @@ package com.bart.maris.middleware.api.tables3;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bart.maris.middleware.domain.tables3.Tables3Egl;
+import com.bart.maris.middleware.domain.tables3.Tables3EglBundle;
 import com.bart.maris.middleware.support.ApiTestBase;
 import com.bart.maris.middleware.support.Parity;
 import java.util.ArrayList;
@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
  * fake backend. The old texts are read from the EGL here too.
  */
 class Tables3SerialsApiTest extends ApiTestBase {
-    private static final List<String> LIST = Tables3Egl.messages(Parity.bundle(), "VHCCS49I_LIST", "MESG1");
-    private static final List<String> SAVE = Tables3Egl.messages(Parity.bundle(), "VHCF50IS_SAVE", "MESG1");
+    private static final List<String> LIST = Tables3EglBundle.messages(Parity.bundle(), "VHCCS49I_LIST", "MESG1");
+    private static final List<String> SAVE = Tables3EglBundle.messages(Parity.bundle(), "VHCF50IS_SAVE", "MESG1");
     private final AtomicReference<Map<String, Object>> sent = new AtomicReference<>();
 
     @Test

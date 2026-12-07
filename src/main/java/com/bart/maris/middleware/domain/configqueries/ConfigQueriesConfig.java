@@ -1,6 +1,5 @@
 package com.bart.maris.middleware.domain.configqueries;
 
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import org.springframework.context.annotation.Bean;
@@ -10,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class ConfigQueriesConfig {
     @Bean
-    ConfigQueriesComponentsService configQueriesComponentsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new ConfigQueriesComponentsService(legacy, messages, screens);
+    ConfigQueriesComponentsService configQueriesComponentsService(LegacyProgramService legacy, MessageResolver messages) {
+        return new ConfigQueriesComponentsService(legacy, messages);
     }
 }

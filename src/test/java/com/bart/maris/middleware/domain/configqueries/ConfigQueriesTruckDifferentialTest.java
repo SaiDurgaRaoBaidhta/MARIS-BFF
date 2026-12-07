@@ -73,8 +73,8 @@ class ConfigQueriesTruckDifferentialTest {
 
     @Test
     void listsAreTheScreensOwn() {
-        assertThat(TruckRules.STATUSES).isEqualTo(ConfigQueriesEgl.listItems(Parity.bundle(), "VHCF35I", "Drop-down_List2"));
-        assertThat(TruckRules.LOCATIONS).isEqualTo(ConfigQueriesEgl.listItems(Parity.bundle(), "VHCF35I", "Drop-down_List3"));
+        assertThat(TruckRules.STATUSES).isEqualTo(ConfigQueriesEglBundle.listItems(Parity.bundle(), "VHCF35I", "Drop-down_List2"));
+        assertThat(TruckRules.LOCATIONS).isEqualTo(ConfigQueriesEglBundle.listItems(Parity.bundle(), "VHCF35I", "Drop-down_List3"));
     }
 
     @Test

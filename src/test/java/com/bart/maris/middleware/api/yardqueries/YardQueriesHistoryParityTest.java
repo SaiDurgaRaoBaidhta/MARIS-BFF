@@ -88,7 +88,7 @@ class YardQueriesHistoryParityTest {
         List<String> oldRows = rows(old, "VHYT29I");
 
         p.clear();
-        YardQueriesHistory.CarHistory r = new YardQueriesHistoryService(p.legacy(), p.messages(), Parity.bundle())
+        YardQueriesHistory.CarHistory r = new YardQueriesHistoryService(p.legacy(), p.messages())
                 .carHistory("HY", "2026-11-01", "2026-11-10", "1001", "1200");
         assertThat(p.lastSent("VHYT29A").get("VHYT29A_CRIT")).isEqualTo(oldSent.get("VHYT29A_CRIT"));
         assertThat(oldRows).hasSize(r.rows().size());
@@ -105,7 +105,7 @@ class YardQueriesHistoryParityTest {
         display(3, "11-01-2026", "11-10-2026", "", "");
         Map<String, Map<String, Object>> oldSent = p.lastSent("VHYT29A");
         p.clear();
-        new YardQueriesHistoryService(p.legacy(), p.messages(), Parity.bundle()).carHistory("HY", "2026-11-01", "2026-11-10", "", "");
+        new YardQueriesHistoryService(p.legacy(), p.messages()).carHistory("HY", "2026-11-01", "2026-11-10", "", "");
         assertThat(p.lastSent("VHYT29A").get("VHYT29A_CRIT")).isEqualTo(oldSent.get("VHYT29A_CRIT"));
     }
 
@@ -118,7 +118,7 @@ class YardQueriesHistoryParityTest {
         List<String> oldRows = rows(old, "VHYT33I");
 
         p.clear();
-        YardQueriesHistory.StatusHistory r = new YardQueriesHistoryService(p.legacy(), p.messages(), Parity.bundle())
+        YardQueriesHistory.StatusHistory r = new YardQueriesHistoryService(p.legacy(), p.messages())
                 .statusHistory("HY", "2026-11-01", "2026-11-10");
         assertThat(p.lastSent("VHYT33A").get("VHYT33A_CRIT")).isEqualTo(oldSent.get("VHYT33A_CRIT"));
         assertThat(oldRows).hasSize(r.rows().size());

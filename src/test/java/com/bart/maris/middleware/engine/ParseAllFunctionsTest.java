@@ -18,7 +18,7 @@ class ParseAllFunctionsTest {
     void parsesEveryFunctionFile() throws Exception {
         List<String> errors = new ArrayList<>();
         int functions = 0;
-        try (Stream<Path> files = Files.list(Path.of("src/main/resources/egl-screens/functions"))) {
+        try (Stream<Path> files = Files.list(Path.of("src/test/resources/egl-screens/functions"))) {
             for (Path f : files.sorted().toList()) {
                 try {
                     List<Ast.Function> fns = Parser.parseFile(Files.readString(f, StandardCharsets.ISO_8859_1), f.getFileName().toString());

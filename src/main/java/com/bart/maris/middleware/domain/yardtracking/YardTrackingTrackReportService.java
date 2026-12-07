@@ -5,7 +5,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -20,15 +19,14 @@ import java.util.Map;
  * a yard's tracks (VHYT02B, plus "ALL"), and Hard Copy (VHYT02A, a print program: never run by live tests).
  */
 public final class YardTrackingTrackReportService {
-    private static final String PKG = "MRSYardTracking";
 
     private final Programs programs;
     private final String noYard, all;
 
-    public YardTrackingTrackReportService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardTrackingTrackReportService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        noYard = YardTrackingTrackEgl.first(screens, "VHYT02IS-SUBMIT", PKG, "MESSAGE");
-        all = YardTrackingTrackEgl.first(screens, "VHYT02IS-INIT", PKG, "YRD-SUB-LOC");          // the "all tracks" choice
+        noYard = YardTrackingTrackData.REPORT_NO_YARD;
+        all = YardTrackingTrackData.REPORT_ALL;          // the "all tracks" choice
     }
 
     public record Printer(String description, String vtam) {}

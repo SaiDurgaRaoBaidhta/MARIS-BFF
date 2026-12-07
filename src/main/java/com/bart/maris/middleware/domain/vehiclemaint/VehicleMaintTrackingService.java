@@ -6,12 +6,11 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,7 +38,7 @@ public final class VehicleMaintTrackingService {
     private final String askBatteryUpdate, askBatteryClose, askClose, askRemove;
     private final String removedDate, removedTime, kStatus, kType, kNarr;
 
-    public VehicleMaintTrackingService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, ScreenBundle bundle, String terminal) {
+    public VehicleMaintTrackingService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, String terminal) {
         this.programs = new Programs(legacy, messages);
         this.terminal = terminal;
         this.t = t;
@@ -64,7 +63,7 @@ public final class VehicleMaintTrackingService {
         fullFrom = t.compared("VHVM11I-BEGIN", PKG, "PASS-FROM-GUI");
         begAll = t.assignedAll("VHVM11I-GET-DATA", PKG, "BEG-CAR-TYPE").get(0);
         endAll = t.assignedAll("VHVM11I-GET-DATA", PKG, "END-CAR-TYPE").get(0);
-        sortDefault = openingIndex(bundle);
+        sortDefault = openingIndex();
         modSort = t.assignedNumber("VHVM11I-GET-DATA3", PKG, "SORT-ORDER").toPlainString();
         msgCarRequired = msg("VHVM11I-VALID-CAR", "Required");
         msgCarUnknown = msg("VHVM11I-VALID-CAR", "Not Exist");
@@ -100,19 +99,19 @@ public final class VehicleMaintTrackingService {
         kNarr = t.assigned("VHVM11IS-GEN-INCD", PKG, "NARR", null);
     }
 
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public VehicleMaintTrackingService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Object ignoredBundle, String terminal) {
+        this(legacy, messages, t, terminal);
+    }
+
     private String msg(String function, String containing) {
         return t.assigned(function, PKG, "MSG", containing);
     }
 
     /** the sort option the screen selects when it opens (aboutToOpenWidget -> Radio_Button_Set1 selectionIndex, constant) */
-    private static String openingIndex(ScreenBundle bundle) {
-        for (JsonNode c : bundle.screen(SCREEN).path("connections")) {
-            JsonNode a = c.path("a");
-            if (a.path(1).asText().equals("aboutToOpenWidget") && a.path(2).path("id").asText().equals("screen.Radio_Button_Set1")) {
-                for (JsonNode p : a.path(4)) if (p.path("args").path(0).asText().equals("value")) return p.path("args").path(1).asText();
-            }
-        }
-        throw new IllegalStateException(SCREEN + " selects no sort order when it opens");
+    private static String openingIndex() {
+        return ScreenData.text(VehicleMaintScreenData.DATA, "VehicleMaintTrackingService.openingIndex", SCREEN, "Radio_Button_Set1");
     }
 
     // ---------------------------------------------------------------- options (VHVM11I-BEGIN)

@@ -28,7 +28,7 @@ class YardReportsMoveParityTest {
         p.on("VHYT09A", in -> Map.of("XDCONTROL", Map.of("urc", 0, "urowcnt", 3),
                 "VHYT09A_DATA", Map.of("dataRow", List.of(Map.of("yrd", "CY"), Map.of("yrd", "RY"), Map.of("yrd", "HY")))));
         p.on("VHIC03A", in -> Map.of("XDCONTROL", Map.of("urc", 0)));
-        api = new YardReportsMoveService(p.legacy(), p.messages(), Parity.bundle(), "MARIS-UI");
+        api = new YardReportsMoveService(p.legacy(), p.messages(), "MARIS-UI");
     }
 
     @SuppressWarnings("unchecked")

@@ -2,7 +2,7 @@ package com.bart.maris.middleware.api.configqueries;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.bart.maris.middleware.domain.configqueries.ConfigQueriesEgl;
+import com.bart.maris.middleware.domain.configqueries.ConfigQueriesEglBundle;
 import com.bart.maris.middleware.support.ApiTestBase;
 import com.bart.maris.middleware.support.FakeLegacyBackend;
 import com.bart.maris.middleware.support.Parity;
@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  * VHCF16IS-INITIAL (lists: VHCF16B, VHCF16C, VHCF16D), VHCF16I-GET-DATA (VHCF16A), CommonFunctions VHCF14IS-STK-DASH.
  */
 class ConfigQueriesComponentsApiTest extends ApiTestBase {
-    private static final List<String> MSG = ConfigQueriesEgl.assignedTexts(Parity.bundle(), "VHCF16I-GET-DATA", "MRSConfigurTrackQuery", "MSG");
+    private static final List<String> MSG = ConfigQueriesEglBundle.assignedTexts(Parity.bundle(), "VHCF16I-GET-DATA", "MRSConfigurTrackQuery", "MSG");
     private final AtomicReference<Map<String, Object>> crit = new AtomicReference<>();
 
     @Test

@@ -38,7 +38,7 @@ class YardTrackingHaywardParityTest {
     }
 
     static YardTrackingHaywardService api(Parity p) {
-        return new YardTrackingHaywardService(p.legacy(), p.messages(), Parity.bundle(), p.clock);
+        return new YardTrackingHaywardService(p.legacy(), p.messages());
     }
 
     @SuppressWarnings("unchecked")

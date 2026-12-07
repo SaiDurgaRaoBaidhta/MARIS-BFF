@@ -1,6 +1,5 @@
 package com.bart.maris.middleware.domain.tables3;
 
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import org.springframework.context.annotation.Bean;
@@ -10,12 +9,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class Tables3Config {
     @Bean
-    Tables3SerialService tables3SerialService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new Tables3SerialService(legacy, messages, screens);
+    Tables3SerialService tables3SerialService(LegacyProgramService legacy, MessageResolver messages) {
+        return new Tables3SerialService(legacy, messages);
     }
 
     @Bean
-    Tables3SerialDataService tables3SerialDataService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new Tables3SerialDataService(legacy, messages, screens);
+    Tables3SerialDataService tables3SerialDataService(LegacyProgramService legacy, MessageResolver messages) {
+        return new Tables3SerialDataService(legacy, messages);
     }
 }

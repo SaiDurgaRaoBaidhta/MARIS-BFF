@@ -1,6 +1,7 @@
 package com.bart.maris.middleware.api.incidentevents;
 
 import com.bart.maris.middleware.config.MarisProperties;
+import com.bart.maris.middleware.domain.incidentevents.IncidentEventsService;
 import com.bart.maris.middleware.domain.incidentevents.IncidentEventsSymptomHistoryService;
 import com.bart.maris.middleware.domain.incidentevents.IncidentEventsWorksheetService;
 import com.bart.maris.middleware.domain.incidentevents.IncidentEventsWorksheetService.EventInput;
@@ -31,12 +32,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class IncidentEventsWorksheetController {
     private final IncidentEventsWorksheetService worksheet;
     private final IncidentEventsSymptomHistoryService history;
+    private final IncidentEventsService log;
     private final String terminal;
 
-    public IncidentEventsWorksheetController(IncidentEventsWorksheetService worksheet, IncidentEventsSymptomHistoryService history, MarisProperties props) {
+    public IncidentEventsWorksheetController(IncidentEventsWorksheetService worksheet, IncidentEventsSymptomHistoryService history,
+                                             IncidentEventsService log, MarisProperties props) {
         this.worksheet = worksheet;
         this.history = history;
+        this.log = log;
         this.terminal = props.engine().terminalId();
+    }
+
+    /** the printer picked in the old printer window VHIE02I (its VTAM name, from GET /api/v1/incident-events/printers) */
+    public record PrintRequest(String printer) {}
+
+    @PostMapping("/print")
+    @Operation(summary = "Print the work sheet for the revenue date (old VHIE03I Print, printer window VHIE02I; programs VHIE01B, VHIE02B)")
+    public Map<String, String> print(@RequestBody PrintRequest r) {
+        return message(log.printWorksheet(r == null ? null : r.printer()));
     }
 
     private static String group(MarisUser user) {

@@ -6,9 +6,8 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.domain.yardreports.YardReportsLayout;
+import com.bart.maris.middleware.domain.yardreports.YardReportsData;
 import com.bart.maris.middleware.domain.yardreports.YardReportsMap;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -42,12 +41,12 @@ public class YardTrackingShopMapsService {
     private final Programs programs;
     private final Map<String, Def> maps = new LinkedHashMap<>();
 
-    public YardTrackingShopMapsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardTrackingShopMapsService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
         // the shops' text colour: dy100Color(HOME_YARD) returns theColor
-        Map<String, List<String>> colours = YardReportsLayout.colours(screens, "dy100Color", PKG, "HOME_YARD", "theColor", null);
-        SPECS.forEach((name, s) -> maps.put(name, new Def(s, YardTrackingMapsLayout.of(screens, s.load(), PKG), colours,
-                new YardTrackingMap.ShopReport(screens.assignedText(s.print(), PKG, "WHICH-REPORT"), screens.assignedText(s.print(), PKG, "YRD-TRKG-YRD")))));
+        Map<String, List<String>> colours = YardTrackingShopMapsData.COLOURS;
+        SPECS.forEach((name, s) -> maps.put(name, new Def(s, YardTrackingShopMapsData.TRACKS.get(name), colours,
+                YardTrackingShopMapsData.REPORTS.get(name))));
     }
 
     public List<String> names() {
@@ -81,7 +80,7 @@ public class YardTrackingShopMapsService {
         String label = left ? orientation + car : car + orientation;
         // strLib.characterLen(SOFTVER) > 1 (trailing blanks left out)
         if (String.valueOf(row.getOrDefault("softver", "")).stripTrailing().length() > 1) label = "$" + label;
-        List<String> colour = colours.getOrDefault(text(row, "homeYrd"), colours.get(YardReportsLayout.OTHER_YARD));
+        List<String> colour = colours.getOrDefault(text(row, "homeYrd"), colours.get(YardReportsData.OTHER_YARD));
         return new YardReportsMap.Car(track, position, car, text(row, "conNo"), orientation, label, text(row, "vehStat"), null,
                 text(row, "moveReasonCd"), text(row, "homeYrd"), colour == null ? null : colour.get(0), null);
     }

@@ -5,7 +5,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -21,22 +20,20 @@ import java.util.Map;
  * the history row (VHYT06E) and reads the car again (VHYT06B). Messages are the screen's own (VHYT06IS-*).
  */
 public final class YardTrackingTrackReasonService {
-    private static final String PKG = "MRSYardTracking";
 
     private final Programs programs;
     private final String terminal;
     private final String noReasons, selectNew, notChanged, dbChanged;
     private final List<String> changed;
 
-    public YardTrackingTrackReasonService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, String terminal) {
+    public YardTrackingTrackReasonService(LegacyProgramService legacy, MessageResolver messages, String terminal) {
         this.programs = new Programs(legacy, messages);
         this.terminal = terminal == null ? "" : terminal;
-        noReasons = YardTrackingTrackEgl.first(screens, "VHYT06IS-INIT", PKG, "FINAL-MESSAGE");
-        selectNew = YardTrackingTrackEgl.first(screens, "VHYT06IS-VALID", PKG, "FINAL-MESSAGE");
-        notChanged = YardTrackingTrackEgl.first(screens, "VHYT06IS-CHANGE", PKG, "FINAL-MESSAGE");
-        dbChanged = YardTrackingTrackEgl.assigned(screens, "VHYT06IS-CHANGE", PKG, "FINAL-MESSAGE").get(1);
-        changed = List.of(YardTrackingTrackEgl.first(screens, "VHYT06IS-CHANGE", PKG, "FINAL-MSG-1"),
-                YardTrackingTrackEgl.first(screens, "VHYT06IS-CHANGE", PKG, "FINAL-MSG-3"), YardTrackingTrackEgl.first(screens, "VHYT06IS-CHANGE", PKG, "FINAL-MSG-5"));
+        noReasons = YardTrackingTrackData.REASON_NO_REASONS;
+        selectNew = YardTrackingTrackData.REASON_SELECT_NEW;
+        notChanged = YardTrackingTrackData.REASON_NOT_CHANGED;
+        dbChanged = YardTrackingTrackData.REASON_DB_CHANGED;
+        changed = YardTrackingTrackData.REASON_CHANGED;
     }
 
     public record Reason(String code, String description) {}

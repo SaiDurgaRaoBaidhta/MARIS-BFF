@@ -7,7 +7,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -33,7 +32,7 @@ public class IncidentEventsWorksheetService {
     private final int messageWidth;
     private final IncidentEventsIncidentFiling filing;
 
-    public IncidentEventsWorksheetService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, ScreenBundle bundle) {
+    public IncidentEventsWorksheetService(LegacyProgramService legacy, MessageResolver messages, EglTexts t) {
         this.programs = new Programs(legacy, messages);
         futureTo = t.assigned("VHIE03IS-DATE-CK", PKG, "MESSAGE", "Future TO");
         futureFrom = t.assigned("VHIE03IS-DATE-CK", PKG, "MESSAGE", "Future FROM");
@@ -43,7 +42,7 @@ public class IncidentEventsWorksheetService {
         notValidSymptom = t.assigned("VHIE03IS-SYMP-DESC", PKG, "SYMP-CD-DESC", "Not a Valid");
         deptCd = t.assigned("VHIE03IS-INITIAL", PKG, "DEPT-CD", null);
         accessGui = t.assigned("VHIE03I-CHK_ACCESS", PKG, "GUI-NAME", null);
-        createPart = IncidentEventsEgl.inText(bundle, "VHIE03I-CHK_ACCESS", PKG, "PART-NAME");
+        createPart = IncidentEventsEgl.inText("VHIE03I-CHK_ACCESS", PKG, "PART-NAME");
         accessDenied = t.compared("VHIE03I-CHK_ACCESS", PKG, "ACCESS-ALLOW").get(0);
         invalidCarAdd = t.assignedRaw("VHIE03IS-ADD-DATA", PKG, "MESSAGE").stream().filter(s -> s.contains("Car No, ")).findFirst().orElseThrow().strip();
         invalidCon = t.assigned("VHIE03IS-ADD-DATA", PKG, "MESSAGE", "INVALID Con");
@@ -60,6 +59,12 @@ public class IncidentEventsWorksheetService {
         directions = t.compared("VHIE03IS-ADD-DATA", PKG, "CON-DIRECTION");
         filing = new IncidentEventsIncidentFiling(t);
         messageWidth = 25;                                                      // VHIE03IS-HOLDMSG.MSG: CHAR(25) x 5
+    }
+
+    /** @deprecated the texts are Java constants now; the last argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public IncidentEventsWorksheetService(LegacyProgramService legacy, MessageResolver messages, EglTexts t, Object ignoredBundle) {
+        this(legacy, messages, t);
     }
 
     private static String pick(List<String> texts, String word) {

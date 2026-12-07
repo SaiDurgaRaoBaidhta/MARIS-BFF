@@ -6,11 +6,10 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.ScreenData;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -44,32 +43,34 @@ public class Tables2MessagesService {
     private final String tsRequired, dateTransRequired, tranRequired, lengthRequired, updated, updateFailed, dateTransInvalid, dateCreateInvalid;
     private final List<String> sorts;
 
-    public Tables2MessagesService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock) {
+    public Tables2MessagesService(LegacyProgramService legacy, MessageResolver messages, Clock clock) {
         this.programs = new Programs(legacy, messages);
         this.clock = clock;
-        List<String> list = Tables2Egl.messages(screens, "VHCCS04I_LIST", "MESG1", 5);
+        List<String> list = Tables2Egl.messages("VHCCS04I_LIST", "MESG1", 5);
         invalidDate = list.get(0);
         invalidTo = list.get(1);
         invalidFrom = list.get(2);
         tooMany = list.get(3);
         noData = list.get(4);
-        timeSubsys = Tables2Egl.first(screens, "VHCCS04I_LIST", "MARIS-SUBSYS");
-        checkSubsys = Tables2Egl.first(screens, "VHCCS05IS_DT_CK", "MARIS-SUBSYS");
-        List<String> save = Tables2Egl.messages(screens, "VHCCS05IS_SAVE", "MESG1", 8);
+        timeSubsys = Tables2Egl.first("VHCCS04I_LIST", "MARIS-SUBSYS");
+        checkSubsys = Tables2Egl.first("VHCCS05IS_DT_CK", "MARIS-SUBSYS");
+        List<String> save = Tables2Egl.messages("VHCCS05IS_SAVE", "MESG1", 8);
         tsRequired = save.get(0);
         dateTransRequired = save.get(1);
         tranRequired = save.get(2);
         lengthRequired = save.get(3);
         updated = save.get(6);
         updateFailed = save.get(7);
-        List<String> check = Tables2Egl.messages(screens, "VHCCS05IS_DT_CK", "MESG1", 2);
+        List<String> check = Tables2Egl.messages("VHCCS05IS_DT_CK", "MESG1", 2);
         dateTransInvalid = check.get(0);
         dateCreateInvalid = check.get(1);
-        List<String> s = new ArrayList<>();
-        JsonNode screen = screens.screen("VHCCS18I");
-        if (screen != null) for (JsonNode i : screen.path("widgets").path("Radio_Button_Set1").path("props").path("items")) s.add(i.asText());
-        if (s.isEmpty()) throw new IllegalStateException("VHCCS18I has no sort choices");
-        sorts = List.copyOf(s);
+        sorts = ScreenData.texts(Tables2ScreenData.DATA, "Tables2MessagesService.sorts", "VHCCS18I", "Radio_Button_Set1");      // VHCCS18I's sort choices
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public Tables2MessagesService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle, Clock clock) {
+        this(legacy, messages, clock);
     }
 
     // ---- VHCCS04I ---------------------------------------------------------------------------------------------------

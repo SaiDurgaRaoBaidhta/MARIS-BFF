@@ -73,7 +73,7 @@ class YardTrackingHaywardMapParityTest {
         List<String> shown = oldSpots(old);
         var oldCrit = p.lastSent("VHYT07A").get("VHYT07A_CRIT");
         p.clear();
-        var m = new YardTrackingHaywardMapService(p.legacy(), p.messages(), Parity.bundle()).map();
+        var m = new YardTrackingHaywardMapService(p.legacy(), p.messages()).map();
         assertThat(p.lastSent("VHYT07A").get("VHYT07A_CRIT")).as("criteria").isEqualTo(oldCrit);
         assertThat(shown).as("the old map shows cars").isNotEmpty();
         // the old screen's groups fill these spots' BUTTON fields, but no widget shows them (the drawing has fewer spots
@@ -94,7 +94,7 @@ class YardTrackingHaywardMapParityTest {
     @Test
     void trackButtonsOpenTheSameTrackDetail() {
         Parity api = backend();
-        var m = new YardTrackingHaywardMapService(api.legacy(), api.messages(), Parity.bundle()).map();
+        var m = new YardTrackingHaywardMapService(api.legacy(), api.messages()).map();
         for (var spot : List.of("T10_SPOT", "PSEUDO_SPOT", "TT1_SPOT", "S25_SPOT")) {
             Parity p = backend();
             ScreenSession old = p.oldScreens();

@@ -61,8 +61,8 @@ public final class EngineConfigQueriesTruckService {
 
     public EngineConfigQueriesTruckService(ConfigQueriesRuleScreens screens) {
         this.screens = screens;
-        this.statuses = ConfigQueriesEgl.listItems(screens.bundle(), BUILD, STATUS);
-        this.locations = ConfigQueriesEgl.listItems(screens.bundle(), BUILD, LOCATION);
+        this.statuses = ConfigQueriesEglBundle.listItems(screens.bundle(), BUILD, STATUS);
+        this.locations = ConfigQueriesEglBundle.listItems(screens.bundle(), BUILD, LOCATION);
     }
 
     /** VHCF35IS-INITIAL: the truck stock numbers (VHCF35C), and the status and location lists */

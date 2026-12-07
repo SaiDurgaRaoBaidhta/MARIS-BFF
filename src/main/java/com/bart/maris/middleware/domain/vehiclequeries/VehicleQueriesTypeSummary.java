@@ -3,11 +3,9 @@ package com.bart.maris.middleware.domain.vehiclequeries;
 import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.egl.Ast;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -74,7 +72,7 @@ final class VehicleQueriesTypeSummary {
         Map<String, int[]> table = new HashMap<>();                    // "CAR-A-DATA" -> cells by row
         for (EglTexts.Cell c : formulas) {
             table.computeIfAbsent(c.field(), k -> new int[rowCount + 1]);
-            if (c.row() >= 1 && c.row() <= rowCount) table.get(c.field())[c.row()] = stored(eval(c.value(), table, rowCount));
+            if (c.row() >= 1 && c.row() <= rowCount) table.get(c.field())[c.row()] = stored(eval(c.terms(), table, rowCount));
         }
         List<Cells> out = new ArrayList<>();
         for (int i = 1; i <= rowCount; i++) {
@@ -85,28 +83,27 @@ final class VehicleQueriesTypeSummary {
         return out;
     }
 
-    private int eval(Ast.Expr e, Map<String, int[]> table, int rowCount) {
-        return switch (e) {
-            case Ast.Binary b when b.op().equals("+") -> eval(b.left(), table, rowCount) + eval(b.right(), table, rowCount);
-            case Ast.Binary b when b.op().equals("-") -> eval(b.left(), table, rowCount) - eval(b.right(), table, rowCount);
-            case Ast.Num n -> n.value().intValue();
-            case Ast.Name n -> {
-                Ast.Segment last = n.segments().get(n.segments().size() - 1);
-                String name = last.name().toUpperCase(Locale.ROOT);
-                if (last.subscripts().size() == 1 && last.subscripts().get(0) instanceof Ast.Num row) {           // another cell
-                    int[] col = table.get(name);
-                    int r = row.value().intValue();
-                    yield col == null || r < 1 || r > rowCount ? 0 : col[r];
-                }
-                int dash = name.lastIndexOf('-');
-                String counter = dash < 0 ? null : COUNTERS.get(name.substring(0, dash));
-                if (counter == null) yield 0;
-                String type = name.substring(dash + 1);
-                int k = type.equals("T") ? types.size() : types.indexOf(type);
-                yield k < 0 ? 0 : of(counter)[k];
-            }
-            default -> 0;
-        };
+    /** a cell formula: the sum of its signed terms (whole numbers, other cells "NAME[row]", counters "NAME-<type>") */
+    private int eval(List<String> terms, Map<String, int[]> table, int rowCount) {
+        int sum = 0;
+        for (String t : terms) sum += t.charAt(0) == '-' ? -term(t.substring(1), table, rowCount) : term(t.substring(1), table, rowCount);
+        return sum;
+    }
+
+    private int term(String t, Map<String, int[]> table, int rowCount) {
+        if (t.matches("-?\\d+")) return Integer.parseInt(t);
+        int open = t.indexOf('[');
+        if (open > 0) {                                                                                   // another cell
+            int[] col = table.get(t.substring(0, open));
+            int r = Integer.parseInt(t.substring(open + 1, t.length() - 1));
+            return col == null || r < 1 || r > rowCount ? 0 : col[r];
+        }
+        int dash = t.lastIndexOf('-');
+        String counter = dash < 0 ? null : COUNTERS.get(t.substring(0, dash));
+        if (counter == null) return 0;
+        String type = t.substring(dash + 1);
+        int k = type.equals("T") ? types.size() : types.indexOf(type);
+        return k < 0 ? 0 : of(counter)[k];
     }
 
     static int stored(int v) {

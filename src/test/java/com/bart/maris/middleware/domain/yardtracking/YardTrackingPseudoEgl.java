@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads the pseudo train windows' texts and numbers from the screen bundle (EGL) when a service starts, so nothing is
- * copied into Java (old VHYT09I, VHYT01I, VHYT07I, VHYT12I). Module-local helper of the pseudo train feature.
+ * Test-side reader of the pseudo train windows' texts and numbers in the screen bundle (EGL), for
+ * YardTrackingPseudoData (old VHYT09I, VHYT01I, VHYT07I, VHYT12I). Module-local helper of the pseudo train feature.
  */
 public final class YardTrackingPseudoEgl {
     private YardTrackingPseudoEgl() {}

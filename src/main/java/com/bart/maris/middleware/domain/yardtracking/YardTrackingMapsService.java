@@ -6,10 +6,8 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.domain.yardreports.YardReportsLayout;
+import com.bart.maris.middleware.domain.yardreports.YardReportsData;
 import com.bart.maris.middleware.domain.yardreports.YardReportsMap;
-import com.bart.maris.middleware.engine.ScreenBundle;
-import com.bart.maris.middleware.engine.egl.Ast;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -25,7 +23,7 @@ import java.util.Set;
  * the yard the INIT asks for, the tracks and spots of the LOAD and its per-track functions, the label (a left
  * orientation first), the inquiry maps' home-yard colours (their COLOR group; the shop's dy100Color), the update maps'
  * condition (GiveAColor). Read-only: the update maps' moves happen in the screens they open (VHYT11I ...).
- * The map layout reader is the yard reports module's (same rules, other EGL package).
+ * The tracks, spots, colours and texts are the old screens' (YardTrackingMapsData).
  */
 public class YardTrackingMapsService {
     static final String PKG = "MRSYardTracking";
@@ -68,21 +66,17 @@ public class YardTrackingMapsService {
     /** VHYT10IS-SHOP: what the Hayward shop's Print passes to VHYT27I */
     private final YardTrackingMap.ShopReport shopReport;
 
-    public YardTrackingMapsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardTrackingMapsService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
         SPECS.forEach((name, s) -> {
-            Colours c = s.colours();
-            maps.put(name, new Def(s, s.init() == null ? null : screens.assignedText(s.init(), PKG, "YRD-TRKG-YRD"),
-                    // the inquiry maps put it in YRD-SUB-LOC, the update maps in FROM-YRD-SUB-LOC (VHYT41IS-PSEUDO)
-                    s.pseudo() == null ? null : screens.assignedText(s.pseudo(), PKG, c == null ? "FROM-YRD-SUB-LOC" : "YRD-SUB-LOC"),
-                    YardTrackingMapsLayout.of(screens, s.load(), PKG),
-                    c == null ? null : YardReportsLayout.colours(screens, c.function(), PKG, c.yardField(), c.textField(), c.background())));
+            // the inquiry maps' pseudo track is the group's YRD-SUB-LOC, the update maps' its FROM-YRD-SUB-LOC (VHYT41IS-PSEUDO)
+            maps.put(name, new Def(s, YardTrackingMapsData.YARDS.get(name), YardTrackingMapsData.PSEUDO_TRACKS.get(name),
+                    YardTrackingMapsData.TRACKS.get(name), YardTrackingMapsData.COLOURS.get(name)));
             // the GUI name the Maint button's own statement group asks for (VHYT51IS-MAINT asks for VHYT50, not VHYT51)
-            if (c == null) guiNames.put(name, screens.assignedText(s.screen() + "S-MAINT", PKG, "GUI-NAME"));
+            if (s.colours() == null) guiNames.put(name, YardTrackingMapsData.GUI_NAMES.get(name));
         });
-        this.maintPart = firstText(screens, "VHYTIS-ACCES-MAINT");
-        this.shopReport = new YardTrackingMap.ShopReport(screens.assignedText("VHYT10IS-SHOP", PKG, "WHICH-REPORT"),
-                screens.assignedText("VHYT10IS-SHOP", PKG, "YRD-TRKG-YRD"));
+        this.maintPart = YardTrackingMapsData.MAINT_PART;
+        this.shopReport = YardTrackingMapsData.SHOP_REPORT;
     }
 
     /** the maps this service knows */
@@ -153,7 +147,7 @@ public class YardTrackingMapsService {
         // VHYT04IS-LOAD: "$" first when SOFTVER is longer than one character (strLib.characterLen leaves out trailing blanks)
         if (shop && String.valueOf(row.getOrDefault("softver", "")).stripTrailing().length() > 1) label = "$" + label;
         List<String> colour = d.colours() == null ? null
-                : d.colours().getOrDefault(text(row, "homeYrd"), d.colours().get(YardReportsLayout.OTHER_YARD));
+                : d.colours().getOrDefault(text(row, "homeYrd"), d.colours().get(YardReportsData.OTHER_YARD));
         String condition = d.colours() == null ? condition(text(row, "vehStat"), text(row, "trainIncdInd"), number(row, "hpmhrs")) : null;
         return new YardReportsMap.Car(track, position, car, text(row, "conNo"), orientation, label, text(row, "vehStat"), condition,
                 text(row, "moveReasonCd"), text(row, "homeYrd"), colour == null ? null : colour.get(0),
@@ -166,28 +160,5 @@ public class YardTrackingMapsService {
         if (status.equals("GO")) return pmDue == 1 ? "go-pm-due" : "go";
         if (status.equals("USABLE")) return "usable";
         return "not-usable";
-    }
-
-    /** the first text literal a function's statements test, e.g. "pbtMaint" in VHYTIS-ACCES-MAINT's {@code "pbtMaint" in VH01A02_DATA.PART-NAME} */
-    private static String firstText(ScreenBundle screens, String function) {
-        Ast.Function f = screens.function(function, PKG);
-        if (f == null) throw new IllegalStateException("function " + function + " not found");
-        for (Ast.Stmt st : f.body()) {
-            if (st instanceof Ast.If i) {
-                String t = literal(i.cond());
-                if (t != null) return t;
-            }
-        }
-        throw new IllegalStateException(function + " tests no text");
-    }
-
-    private static String literal(Ast.Expr e) {
-        return switch (e) {
-            case Ast.Str s -> s.value();
-            case Ast.InTest in -> literal(in.value());
-            case Ast.Binary b -> { String l = literal(b.left()); yield l != null ? l : literal(b.right()); }
-            case Ast.Unary u -> literal(u.operand());
-            default -> null;
-        };
     }
 }

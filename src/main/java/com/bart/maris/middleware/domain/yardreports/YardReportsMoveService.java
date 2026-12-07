@@ -5,7 +5,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -17,25 +16,22 @@ import java.util.Map;
 /**
  * Move a pseudo train's cars to another yard (old screen VHIC03I, opened from VHYT11I with the cars' yard and positions).
  * The rules are MRSYardTrackingReport/RUIFunctions.egl VHIC03IS-INIT (the yards, VHYT09A), VHIC03IS-MOVE (the checks) and
- * VHIC03IS-MOVEX (VHIC03A, which writes). The old screen's texts are read from the screen bundle.
+ * VHIC03IS-MOVEX (VHIC03A, which writes). The old screen's texts are in YardReportsData.
  */
 public class YardReportsMoveService {
-    private static final String PKG = "MRSYardTrackingReport";
 
     private final Programs programs;
     private final String terminalId;
     private final String sameYard, noYard, noRoom, movedFrom, movedTo;
 
-    public YardReportsMoveService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, String terminalId) {
+    public YardReportsMoveService(LegacyProgramService legacy, MessageResolver messages, String terminalId) {
         this.programs = new Programs(legacy, messages);
         this.terminalId = terminalId;
-        List<String> move = YardReportsLayout.assignedTexts(screens, "VHIC03IS-MOVE", PKG, "MSG");
-        if (move.size() != 2) throw new IllegalStateException("VHIC03IS-MOVE no longer has its two messages: " + move);
-        this.sameYard = move.get(0).strip();
-        this.noYard = move.get(1).strip();
-        this.noRoom = YardReportsLayout.assignedTexts(screens, "VHIC03IS-MOVEX", PKG, "MSG").get(0).strip();
-        this.movedFrom = YardReportsLayout.assignedTexts(screens, "VHIC03IS-MOVEX", PKG, "MSGY-1").get(0);
-        this.movedTo = YardReportsLayout.assignedTexts(screens, "VHIC03IS-MOVEX", PKG, "MSGY-3").get(0);
+        this.sameYard = YardReportsData.MOVE_SAME_YARD;
+        this.noYard = YardReportsData.MOVE_NO_YARD;
+        this.noRoom = YardReportsData.MOVE_NO_ROOM;
+        this.movedFrom = YardReportsData.MOVE_MOVED_FROM;
+        this.movedTo = YardReportsData.MOVE_MOVED_TO;
     }
 
     /** VHIC03IS-INIT: the yards the cars can move to (VHYT09A, its criteria left empty as the old screen does) */

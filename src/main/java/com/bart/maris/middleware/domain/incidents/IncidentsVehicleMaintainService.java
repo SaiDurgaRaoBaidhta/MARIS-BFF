@@ -7,7 +7,6 @@ import static com.bart.maris.middleware.domain.incidents.IncidentsVehicleSupport
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.EglTexts;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -31,9 +30,9 @@ public final class IncidentsVehicleMaintainService {
     private final List<String> durations;
     private final int revenueIndex;
 
-    public IncidentsVehicleMaintainService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle bundle, String terminal) {
+    public IncidentsVehicleMaintainService(LegacyProgramService legacy, MessageResolver messages, String terminal) {
         this.programs = new Programs(legacy, messages);
-        this.support = new IncidentsVehicleSupport(bundle);
+        this.support = new IncidentsVehicleSupport();
         this.terminal = terminal == null ? "" : terminal;
         EglTexts t = support.texts();
         both = t.assigned("VHINC10IS-RET-INCD", PKG, "RET-CHECK", null);
@@ -42,6 +41,12 @@ public final class IncidentsVehicleMaintainService {
         updated = t.triggeredPrompt(SCREEN, "UPDATE-MSG");
         durations = new ArrayList<>(t.indexed("VHINC10IS-CLR-FLDS", PKG, "DISCV-DUR-ARRAY").values());
         revenueIndex = t.assignedNumber("VHINC10IS-ENTRY", PKG, "SEL-IDX").intValue();
+    }
+
+    /** @deprecated the screen values are Java constants now; the bundle argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public IncidentsVehicleMaintainService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle, String terminal) {
+        this(legacy, messages, terminal);
     }
 
     public record Status(String code, String description) {}

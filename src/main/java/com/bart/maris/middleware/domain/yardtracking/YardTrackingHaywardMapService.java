@@ -5,13 +5,11 @@ import static com.bart.maris.middleware.domain.common.Programs.rows;
 import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.domain.yardreports.YardReportsLayout;
+import com.bart.maris.middleware.domain.yardreports.YardReportsData;
 import com.bart.maris.middleware.domain.yardreports.YardReportsMap;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,7 +21,7 @@ import java.util.Set;
  * (VHYT07A), VHYT07IS-LOAD and its per-track groups put each car on its spot, labelled like the other maps (a left
  * orientation first, "$" first when the car has software), coloured by home yard (VHYT07IS-COLOR). The track buttons
  * open the track detail (VHYT08I) with the track their statement group sets, Pseudo Status Train opens VHYT09I and Print
- * opens VHYT24I, each with the yard the screen sets. Read-only; tracks, colours, texts and links are read from the EGL.
+ * opens VHYT24I, each with the yard the screen sets. Read-only; tracks, colours, texts and links are the old screen's (YardTrackingHaywardMapData).
  */
 public class YardTrackingHaywardMapService {
     static final String PKG = "MRSYardTracking";
@@ -42,30 +40,17 @@ public class YardTrackingHaywardMapService {
     private final String yard, pseudoYard, printYard;
     private final Map<String, Set<Integer>> layout;
     private final Map<String, List<String>> colours;
-    private final List<Spot> spots = new ArrayList<>();
+    private final List<Spot> spots;
 
-    public YardTrackingHaywardMapService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public YardTrackingHaywardMapService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        yard = screens.assignedText("VHYT07IS-INIT", PKG, "YRD-TRKG-YRD");
-        pseudoYard = screens.assignedText("VHYT08IS-PSEUDO", PKG, "YRD-TRKG-YRD");
-        printYard = screens.assignedText("VHYT07-PRINT", PKG, "YRD-TRKG-YRD");
-        layout = YardTrackingMapsLayout.of(screens, "VHYT07IS-LOAD", PKG);
-        colours = YardReportsLayout.colours(screens, "VHYT07IS-COLOR", PKG, "HOME-YRD", "CAR-COLOR", "CAR-COLOR-B");
+        yard = YardTrackingHaywardMapData.YARD;
+        pseudoYard = YardTrackingHaywardMapData.PSEUDO_YARD;
+        printYard = YardTrackingHaywardMapData.PRINT_YARD;
+        layout = YardTrackingHaywardMapData.LAYOUT;
+        colours = YardTrackingHaywardMapData.COLOURS;
         // the buttons whose click runs a group that sets YRD-SUB-LOC (and so opens the track detail), in screen order
-        JsonNode def = screens.screen(SCREEN);
-        for (JsonNode c : def.path("connections")) {
-            JsonNode a = c.path("a");
-            if (!c.path("m").asText().equals("connectEventToAction") || !a.path(1).asText().equals("clicked")) continue;
-            String widget = a.path(0).path("id").asText().replaceFirst("^screen\\.", ""), to = a.path(2).path("id").asText();
-            if (!to.endsWith("__reference")) continue;
-            String fn = to.substring(0, to.length() - "__reference".length());
-            String track;
-            try { track = screens.assignedText(fn, PKG, "YRD-SUB-LOC"); } catch (IllegalStateException e) { continue; }
-            JsonNode p = def.path("widgets").path(widget).path("props");
-            String caption = p.path("object").asText(p.path("text").asText(widget)).strip();
-            spots.add(new Spot(caption, track));
-        }
-        if (spots.isEmpty()) throw new IllegalStateException(SCREEN + " has no track buttons");
+        spots = YardTrackingHaywardMapData.SPOTS;
     }
 
     /** VHYT07IS-INIT and -LOAD: the cars on their spots (a later row on a spot replaces an earlier one) */
@@ -93,7 +78,7 @@ public class YardTrackingHaywardMapService {
         // "$" first when SOFTVER is not blank; the text is CHAR(6), so the end is cut
         if (!text(row, "softver").isEmpty()) label = "$" + label;
         if (label.length() > 6) label = label.substring(0, 6);
-        List<String> colour = colours.getOrDefault(text(row, "homeYrd"), colours.get(YardReportsLayout.OTHER_YARD));
+        List<String> colour = colours.getOrDefault(text(row, "homeYrd"), colours.get(YardReportsData.OTHER_YARD));
         return new YardReportsMap.Car(track, position, car, text(row, "conNo"), orientation, label.strip(), text(row, "vehStat"), null,
                 text(row, "moveReasonCd"), text(row, "homeYrd"), colour.get(0), colour.size() < 2 ? null : colour.get(1));
     }

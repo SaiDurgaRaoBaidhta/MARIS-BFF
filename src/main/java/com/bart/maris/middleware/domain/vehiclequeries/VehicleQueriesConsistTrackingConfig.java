@@ -1,7 +1,6 @@
 package com.bart.maris.middleware.domain.vehiclequeries;
 
 import com.bart.maris.middleware.domain.common.EglTexts;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
 import org.springframework.context.annotation.Bean;
@@ -11,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class VehicleQueriesConsistTrackingConfig {
     @Bean
-    VehicleQueriesConsistTrackingService vehicleQueriesConsistTrackingService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
-        return new VehicleQueriesConsistTrackingService(legacy, messages, new EglTexts(screens), screens);
+    VehicleQueriesConsistTrackingService vehicleQueriesConsistTrackingService(LegacyProgramService legacy, MessageResolver messages) {
+        return new VehicleQueriesConsistTrackingService(legacy, messages, new EglTexts());
     }
 }

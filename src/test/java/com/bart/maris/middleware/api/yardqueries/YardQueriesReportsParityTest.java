@@ -40,7 +40,7 @@ class YardQueriesReportsParityTest {
         Map<String, Map<String, Object>> w = widgets(old);
 
         p.clear();
-        YardQueriesReports.Options o = new YardQueriesReportsService(p.legacy(), p.messages(), Parity.bundle()).options();
+        YardQueriesReports.Options o = new YardQueriesReportsService(p.legacy(), p.messages()).options();
         assertThat(p.sent.stream().map(Map.Entry::getKey).toList()).isEqualTo(oldCalls);
         assertThat(w.get("Container_Details1").get("rows")).isEqualTo(o.printers().stream().map(x -> List.of(x.description(), x.vtam())).toList());
         @SuppressWarnings("unchecked") List<String> items = (List<String>) w.get("Drop-down_List1").get("items");
@@ -77,7 +77,7 @@ class YardQueriesReportsParityTest {
             backend();
             Map<String, Map<String, Object>> oldSent = oldPrint(Integer.parseInt(c[0]), c[1], c[3], "11-01-2026", "11-10-2026", c[4], c[2]);
             p.clear();
-            new YardQueriesReportsService(p.legacy(), p.messages(), Parity.bundle())
+            new YardQueriesReportsService(p.legacy(), p.messages())
                     .print(new YardQueriesReports.Print(c[1], c[3], "DUBLNHP1", "2026-11-01", "2026-11-10", c[4], ""));
             assertThat(p.lastSent(c[2]).get(c[2] + "_CRIT")).as(c[1]).isEqualTo(oldSent.get(c[2] + "_CRIT"));
         }

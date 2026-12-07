@@ -98,7 +98,7 @@ class YardQueriesShopStatusParityTest {
         assertThat(sent25).as("the old report asked for the shop's cars").isNotNull();
 
         p.clear();
-        YardQueriesShopStatus r = new YardQueriesShopStatusService(p.legacy(), p.messages(), Parity.bundle()).report("HY");
+        YardQueriesShopStatus r = new YardQueriesShopStatusService(p.legacy(), p.messages()).report("HY");
         // An engine without the nested field object fix (ArrayFieldPart) does not pass the yard from VHYT27I to VHYT25I:
         // YARD-SELECTION reaches YARD-SELECTION_of_VHYT27IW-PASSVALUE as a plain value, not as the group part whose "YRD data"
         // the child is bound to, so the old VHYT25A_CRIT yard is blank there (VHYT30IS-GET-DATA then falls back to HY). With

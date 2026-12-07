@@ -6,7 +6,6 @@ import static com.bart.maris.middleware.domain.common.Programs.text;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
 import com.bart.maris.middleware.domain.common.Programs;
-import com.bart.maris.middleware.engine.ScreenBundle;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.ProgramResult;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
@@ -29,13 +28,19 @@ public class ConfigQueriesComponentsService {
     private final List<String> homeYards;
     private final String limitMsg, noDataMsg, homeYardNeedsStock;
 
-    public ConfigQueriesComponentsService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens) {
+    public ConfigQueriesComponentsService(LegacyProgramService legacy, MessageResolver messages) {
         this.programs = new Programs(legacy, messages);
-        this.homeYards = ConfigQueriesEgl.listItems(screens, "VHCF16I", "Drop-down_List1");
-        List<String> msg = ConfigQueriesEgl.assignedTexts(screens, "VHCF16I-GET-DATA", PKG, "MSG");
+        this.homeYards = ConfigQueriesEgl.listItems("VHCF16I", "Drop-down_List1");
+        List<String> msg = ConfigQueriesEgl.assignedTexts("VHCF16I-GET-DATA", PKG, "MSG");
         this.limitMsg = msg.get(1).strip();
         this.noDataMsg = msg.get(2).strip();
         this.homeYardNeedsStock = msg.get(3).strip();
+    }
+
+    /** @deprecated the texts are Java constants now; the last argument (formerly the old screen bundle) is ignored */
+    @Deprecated
+    public ConfigQueriesComponentsService(LegacyProgramService legacy, MessageResolver messages, Object ignoredBundle) {
+        this(legacy, messages);
     }
 
     /** VHCF16IS-INITIAL: a list that fails is a warning, the others still load */

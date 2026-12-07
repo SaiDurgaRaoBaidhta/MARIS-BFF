@@ -1,66 +1,44 @@
 package com.bart.maris.middleware.domain.yardtracking;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
-import com.bart.maris.middleware.engine.ScreenBundle;
+import com.bart.maris.middleware.domain.common.LegacyBackend;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
-import com.fasterxml.jackson.databind.JsonNode;
-import java.time.Clock;
+import com.bart.maris.rules.Backend;
+import com.bart.maris.rules.yardtracking.MoveRules;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Moving cars on a track (old VHYT11I "Car Move", opened from the yard maps with a yard, a track and the positions clicked
  * there): the yard and track (VHYT08B), the car types' marks (VHYT08C), the cars (VHYT08A), the "Move to" tracks (VHYT11A),
  * the user group's button access (VH01A02); then position buttons clicked and a button: Move (VHYT11C checks the pseudo
  * trains, VHYT11B moves, writes), Pseudo MT (opens VHYT12I), Reverse (VHYT11F, writes), Fix Order (opens VHYT14I),
- * Orientation (opens VHYT13I), Mve Yrd (opens VHIC03I) and Print (opens VHYT02I). The screen's own statement groups do the
- * work (thousands of lines of per-position branches), run by {@link YardTrackingMoveScreenLogic} in the old window's order.
+ * Orientation (opens VHYT13I), Mve Yrd (opens VHIC03I) and Print (opens VHYT02I). The screen's rules are {@link MoveRules};
+ * this service opens the window like the old one, clicks the positions, presses the button and reads the result.
  */
 public final class YardTrackingMoveService {
-    static final String SCREEN = "VHYT11I", PKG = "MRSYardTracking";
     private static final int SLOTS = 30;
     private static final List<String> ACTIONS = List.of("move", "pseudo-train", "reverse", "fix-order", "orientation", "move-yard", "print");
+    /** the colour the old screen paints a selected car (VHYT11IS-POS-1: if CAR-1-COLOR == "YELLOW") */
+    private static final String SELECTED = "YELLOW";
 
-    private final ScreenBundle screens;
-    private final LegacyProgramService legacy;
+    private final Backend backend;
     private final MessageResolver messages;
-    private final Clock clock;
     private final String terminal;
-    /** position slot -> the statement group its button runs (VHYT11IS-POS-n; the old screen names slot 23 VHYT11IS-POS23) */
-    private final Map<Integer, String> slotGroups = new HashMap<>();
-    private final String selected;
 
-    public YardTrackingMoveService(LegacyProgramService legacy, MessageResolver messages, ScreenBundle screens, Clock clock, String terminal) {
-        this.screens = screens;
-        this.legacy = legacy;
+    public YardTrackingMoveService(LegacyProgramService legacy, MessageResolver messages, String terminal) {
+        this.backend = new LegacyBackend(legacy);
         this.messages = messages;
-        this.clock = clock;
         this.terminal = terminal == null ? "" : terminal;
-        JsonNode def = screens.screen(SCREEN);
-        Pattern caption = Pattern.compile("^-(\\d+)-$");
-        for (JsonNode c : def.path("connections")) {
-            JsonNode a = c.path("a");
-            if (!"connectEventToAction".equals(c.path("m").asText()) || a.size() < 4 || !"clicked".equals(a.get(1).asText())) continue;
-            String from = a.get(0).path("id").asText(), to = a.get(2).path("id").asText();
-            if (!from.startsWith("screen.") || !to.endsWith("__reference")) continue;
-            String text = def.path("widgets").path(from.substring(7)).path("props").path("object").asText("").strip();
-            Matcher m = caption.matcher(text);
-            if (m.matches()) slotGroups.put(Integer.parseInt(m.group(1)), to.substring(0, to.length() - 11));
-        }
-        if (slotGroups.size() != SLOTS) throw new IllegalStateException(SCREEN + " has " + slotGroups.size() + " position buttons");
-        selected = YardTrackingMoveEgl.compared(screens, "VHYT11IS-POS-1", PKG, "CAR-1-COLOR");      // if (CAR-1-COLOR == "YELLOW")
     }
 
     /** the colour the old screen paints a selected car */
     public String selectedColor() {
-        return selected;
+        return SELECTED;
     }
 
     /** the old window as it opens on a yard and track, then paged forward to {@code page} */
@@ -76,28 +54,26 @@ public final class YardTrackingMoveService {
         for (Integer slot : a.slots() == null ? List.<Integer>of() : a.slots()) {
             if (slot == null || slot < 1 || slot > SLOTS) throw new InvalidRequestException("a position button is 1 to " + SLOTS);
             if (!s.enabled(slot)) throw new InvalidRequestException("position " + slot + " cannot be selected on this track.");
-            s.l.run(slotGroups.get(slot));
+            s.l.click(slot);
         }
         if (a.toSubLocation() != null && !a.toSubLocation().isBlank()) s.chooseTrack(a.toSubLocation().strip().toUpperCase(Locale.ROOT));
-        s.l.opened.clear();
+        s.l.rules.opened.clear();
         String opens = null, question = null;
         switch (action) {
             case "move" -> {
-                s.l.run("VHYT11IS-MOVE");
-                if ("Y".equals(s.text("VHYT11IW-TRIGGER", "MESSAGE-SPLI"))) {            // the old "un-make the pseudo train(s)?" prompt
-                    if (Boolean.TRUE.equals(a.confirm())) s.l.run("VHYT11IS-MOVE-X");
-                    else if (a.confirm() == null) question = s.text("VHYT11IW-MSG", "TEST-MSG").strip();
-                    else s.l.run("VHYT11IS-CLEAR");
+                if (s.l.move()) {                                                       // the old "un-make the pseudo train(s)?" prompt
+                    if (a.confirm() == null) question = s.l.question();
+                    else s.l.confirmMove(a.confirm());
                 }
             }
-            case "pseudo-train" -> s.l.run("VHYT11IS-PSEUDO-MT");
-            case "reverse" -> s.l.run("VHYT11IS-REVERSE");
-            case "fix-order" -> { s.l.run("VHYT11IS-FIX"); opens = "VHYT14I"; }           // the window opens after the group, unconditionally
-            case "orientation" -> { s.l.run("VHYT11IS-ORIENT"); opens = "VHYT13I"; }
-            case "move-yard" -> { s.l.run("VHYT11IS-MOVEX"); s.l.run("VHYTIS-ACCES-MOVE"); }
+            case "pseudo-train" -> s.l.pseudoTrain();
+            case "reverse" -> s.l.reverseCars();
+            case "fix-order" -> { s.l.fixOrder(); opens = "VHYT14I"; }                 // the window opens after the group, unconditionally
+            case "orientation" -> { s.l.orientation(); opens = "VHYT13I"; }
+            case "move-yard" -> s.l.moveYard();
             default -> opens = "VHYT02I";
         }
-        if (!s.l.opened.isEmpty()) opens = s.l.opened.get(s.l.opened.size() - 1);
+        if (!s.l.rules.opened.isEmpty()) opens = s.l.rules.opened.get(s.l.rules.opened.size() - 1);
         Map<String, Object> with = new LinkedHashMap<>();
         if (opens != null) {
             String yard = s.text("VHYT08IW-PASSVALUE", "YRD_TRKG_YRD"), track = s.text("VHYT08IW-PASSVALUE", "YRD-SUB-LOC");
@@ -140,18 +116,18 @@ public final class YardTrackingMoveService {
     private Session open(String yard, String subLocation, String toSubLocation, Integer page, String group) {
         String y = yard == null ? "" : yard.strip().toUpperCase(Locale.ROOT), t = subLocation == null ? "" : subLocation.strip().toUpperCase(Locale.ROOT);
         if (y.isEmpty() || t.isEmpty()) throw new InvalidRequestException("A yard and a track are required.");
-        Session s = new Session(new YardTrackingMoveScreenLogic(screens, SCREEN, legacy, clock));
+        Session s = new Session(new MoveRules(backend));
         s.l.store("VH01A01_DATA", "USER-GROUP", group == null ? "" : group);              // what the opening map connects in
         s.l.store("VH01A01_DATA", "TERM-ID", terminal);
         s.l.store("VHYT08IW-PASSVALUE", "YRD_TRKG_YRD", y);
         s.l.store("VHYT08IW-PASSVALUE", "YRD-SUB-LOC", t);
         s.l.store("VHYT11IW-PASSVALUE", "FROM-YRD-SUB-LOC", t);
         s.l.store("VHYT11IW-PASSVALUE", "TO-YRD-SUB-LOC", toSubLocation == null ? "" : toSubLocation.strip().toUpperCase(Locale.ROOT));
-        s.l.run("VHYT11IS-CLEAR-X");                                                    // aboutToOpenWidget, and what it chains
+        s.l.open();                                                                     // aboutToOpenWidget, and what it chains
         s.selectTrack();
         int want = page == null || page < 1 ? 1 : page;
         while (s.page < want && s.state("VHYT08IW-TRIGGER", "NXT")) {
-            s.l.run("VHYT11IS-NXT");
+            s.l.next();
             s.page++;
         }
         return s;
@@ -169,11 +145,11 @@ public final class YardTrackingMoveService {
 
     /** one run of the old window */
     private final class Session {
-        final YardTrackingMoveScreenLogic l;
+        final Rules l;
         int page = 1;
 
-        Session(YardTrackingMoveScreenLogic l) {
-            this.l = l;
+        Session(MoveRules rules) {
+            this.l = new Rules(rules);
         }
 
         String text(String rec, String field, int... index) {
@@ -182,12 +158,7 @@ public final class YardTrackingMoveService {
 
         /** a button's state: the last ENABLE-x / DISABLE-x the groups raised (enabled when neither was raised and {@code dflt}) */
         boolean state(String rec, String what, boolean dflt) {
-            String en = (rec + ".ENABLE-" + what).toUpperCase(Locale.ROOT), dis = (rec + ".DISABLE-" + what).toUpperCase(Locale.ROOT);
-            for (int i = l.switches.size() - 1; i >= 0; i--) {
-                if (l.switches.get(i).equals(en)) return true;
-                if (l.switches.get(i).equals(dis)) return false;
-            }
-            return dflt;
+            return l.rules.state(rec, what, dflt);
         }
 
         boolean state(String rec, String what) {
@@ -195,12 +166,7 @@ public final class YardTrackingMoveService {
         }
 
         boolean enabled(int slot) {
-            String en = ("VHYT11IW-ABLE.POS-" + slot + "-ENABLE"), dis = ("VHYT11IW-ABLE.POS-" + slot + "-DISABLE");
-            for (int i = l.switches.size() - 1; i >= 0; i--) {
-                if (l.switches.get(i).equals(en)) return true;
-                if (l.switches.get(i).equals(dis)) return false;
-            }
-            return true;
+            return l.rules.state("VHYT11IW-ABLE", "POS-" + slot, true);
         }
 
         /** the "Move to" list selects row TRACK-COUNTER (the track passed in), whose row becomes VHYT11IW-TRACK.TRACK-ROW */
@@ -239,17 +205,44 @@ public final class YardTrackingMoveService {
                 moveTo.add(new YardTrackingMove.Location(text("VHYT11A_DATA", "YRD-SUB-LOC", i).strip(), text("VHYT11A_DATA", "YRD-SUB-LOC-DESC", i).strip()));
             }
             String message = text("VHYT11IW-MESSAGE", "MESSAGE").strip();
-            String code = text("XXMESSAGE", "UMSGCODE");
-            if (message.isBlank() && !code.isBlank()) {
-                List<String> ins = new ArrayList<>();
-                for (int i = 1; i <= 3; i++) ins.add(text("XXMESSAGE", "UMSGINS", i));
-                message = messages.resolve(code, ins).text();
-            }
+            String code = l.rules.messageCode();
+            if (message.isBlank() && !code.isBlank()) message = messages.resolve(code, l.rules.messageInserts()).text();
             return new YardTrackingMove.Track(text("VHYT08IW-2", "YRD").strip(), text("VHYT08IW-2", "YRD-DESC").strip(), text("VHYT08IW-2", "SUB-LOC").strip(),
                     text("VHYT08IW-2", "YRD-SUB-LOC-DESC").strip(), text("VHYT11IW-TRACK", "YRD-SUB-LOC").strip(),
                     (text("VHYT11IW-PSEUDO-L", "PSEUDO-LABEL-1").strip() + " " + text("VHYT11IW-PSEUDO-L", "PSEUDO-LABEL-2").strip()).strip(), page,
                     state("VHYT08IW-TRIGGER", "PRV"), state("VHYT08IW-TRIGGER", "NXT"), out, moveTo, state("VHYT11IW-TRIGGER", "PSEUDO", true),
                     state("VHYTIW-BUTTOM", "MOVEYRD"), message);
         }
+    }
+
+    /** the rules with the record access the service needs: a field's text or number, and a store */
+    private record Rules(MoveRules rules) {
+        void open() { rules.open(); }
+
+        void next() { rules.next(); }
+
+        void click(int slot) { rules.click(slot); }
+
+        boolean move() { return rules.move(); }
+
+        void confirmMove(boolean yes) { rules.confirmMove(yes); }
+
+        String question() { return rules.question(); }
+
+        void pseudoTrain() { rules.pseudoTrain(); }
+
+        void reverseCars() { rules.reverseCars(); }
+
+        void fixOrder() { rules.fixOrder(); }
+
+        void orientation() { rules.orientation(); }
+
+        void moveYard() { rules.moveYard(); }
+
+        String text(String rec, String field, int... index) { return rules.record(rec).text(field, index); }
+
+        long number(String rec, String field, int... index) { return rules.record(rec).n(field, index); }
+
+        void store(String rec, String field, Object value, int... index) { rules.record(rec).set(field, value, index); }
     }
 }

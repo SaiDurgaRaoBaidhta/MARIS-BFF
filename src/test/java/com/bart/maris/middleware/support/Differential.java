@@ -47,9 +47,13 @@ public final class Differential {
     private final LegacyCatalog catalog = TestCatalog.get();
     private final long seed;
     private final List<String> pool;
-    /** program -> fixed answers (record -> values) laid over the random ones, e.g. to make a lookup find something */
+    /**
+     * program -> fixed answers (record -> values) laid over the random ones, e.g. to make a lookup find something;
+     * "PROGRAM#n" fixes the n-th call of the program only (laid over the "PROGRAM" answer)
+     */
     private final Map<String, Map<String, Map<String, Object>>> fixed;
     public final List<String> sent = new ArrayList<>();
+    private final Map<String, Integer> callsOf = new java.util.HashMap<>();
     public final Clock clock = Clock.fixed(Instant.parse("2026-11-14T10:15:30Z"), ZoneId.of("America/Los_Angeles"));
     private final LegacyServiceClient client = mock(LegacyServiceClient.class);
 
@@ -68,6 +72,7 @@ public final class Differential {
             }
             int n = sent.size();
             sent.add(def.function() + " " + JSON.writeValueAsString(in));
+            int nth = callsOf.merge(def.function(), 1, Integer::sum);
             Random r = new Random(seed * 1_000_003L + n * 7919L + def.function().hashCode());
             if (r.nextInt(25) == 0) return new LegacyServiceClient.Reply(args, "SVCFAIL");
             for (int i = 0; i < def.params().size(); i++) {
@@ -77,6 +82,8 @@ public final class Differential {
                 Map<String, Object> v = p.name().equals("XDCONTROL") ? control(r) : fill(l.fields(), r, 0);
                 Map<String, Object> over = fixed.getOrDefault(def.function(), Map.of()).get(p.name());
                 if (over != null) v.putAll(over);
+                Map<String, Object> nthOver = fixed.getOrDefault(def.function() + "#" + nth, Map.of()).get(p.name());
+                if (nthOver != null) v.putAll(nthOver);
                 args.set(i, RecordCodec.encode(l, v));
             }
             return new LegacyServiceClient.Reply(args, "00000000");
@@ -86,6 +93,11 @@ public final class Differential {
     /** the inline mock maker keeps every mock (and what it answered) until told otherwise: thousands of runs would fill the heap */
     private void release() {
         org.mockito.Mockito.framework().clearInlineMock(client);
+    }
+
+    /** the scripted service client itself (an engine-run oracle that runs whole screens calls it directly) */
+    public LegacyServiceClient client() {
+        return client;
     }
 
     public LegacyProgramService legacy() {
@@ -159,8 +171,16 @@ public final class Differential {
      */
     public static List<String> compare(int seeds, List<String> pool, Map<String, Map<String, Map<String, Object>>> fixed,
                                        Function<Differential, Object> oldSide, Function<Differential, Object> newSide) {
+        List<Long> all = new ArrayList<>();
+        for (long s = 1; s <= seeds; s++) all.add(s);
+        return compare(all, pool, fixed, oldSide, newSide);
+    }
+
+    /** as {@link #compare(int, List, Map, Function, Function)}, for the given seeds only */
+    public static List<String> compare(List<Long> seeds, List<String> pool, Map<String, Map<String, Map<String, Object>>> fixed,
+                                       Function<Differential, Object> oldSide, Function<Differential, Object> newSide) {
         List<String> diffs = new ArrayList<>();
-        for (int s = 1; s <= seeds; s++) {
+        for (long s : seeds) {
             Differential da = new Differential(s, pool, fixed), db = new Differential(s, pool, fixed);
             Run a, b;
             try {

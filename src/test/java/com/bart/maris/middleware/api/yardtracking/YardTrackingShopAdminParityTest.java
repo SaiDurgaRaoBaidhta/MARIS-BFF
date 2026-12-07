@@ -71,7 +71,7 @@ class YardTrackingShopAdminParityTest {
     }
 
     static YardTrackingShopAdminService maps(Parity p) {
-        return new YardTrackingShopAdminService(p.legacy(), p.messages(), Parity.bundle(), p.clock);
+        return new YardTrackingShopAdminService(p.legacy(), p.messages());
     }
 
     static YardTrackingShopMoveService move(Parity p) {

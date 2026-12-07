@@ -1,16 +1,27 @@
 package com.bart.maris.middleware.domain.consist;
 
 import com.bart.maris.middleware.domain.InvalidRequestException;
-import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.Question;
-import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.Step;
-import com.bart.maris.middleware.domain.consist.ConsistRuleScreens.View;
+import com.bart.maris.middleware.domain.common.LegacyBackend;
+import com.bart.maris.middleware.legacy.LegacyProgramService;
+import com.bart.maris.middleware.legacy.control.MessageResolver;
+import com.bart.maris.rules.Backend;
+import com.bart.maris.rules.consist.Calls;
+import com.bart.maris.rules.consist.ChangeConsistRules;
+import com.bart.maris.rules.consist.ClearTrainRules;
+import com.bart.maris.rules.consist.CombineTrainRules;
+import com.bart.maris.rules.consist.MakeTrainRules;
+import com.bart.maris.rules.consist.SplitRules;
+import com.bart.maris.rules.consist.SwapRules;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The consist maintenance screens, each run with its own rules by {@link ConsistRuleRunner}:
+ * The consist maintenance screens. Train swap, split consist, change consist, clear train, make train and combine trains
+ * run on their Java rules ({@link SwapRules}, {@link SplitRules}, {@link ChangeConsistRules}, {@link ClearTrainRules},
+ * {@link MakeTrainRules}, {@link CombineTrainRules}); none of them runs the old screen code any more:
  * <ul>
  * <li>make train (old VHMT01I): the consist checked when it is typed (VHMT01IS-YT-CON), Create (VHMT011..016);</li>
  * <li>combine trains (VHCM01I): the trains listed (VHC01IS-COM-TRAIN, VHCM01IS-LIST), Combine (VHCM011..018);</li>
@@ -61,7 +72,6 @@ public final class ConsistMaintenanceService {
                     "location", list("Text262", "Text26", "Text27", "Text28", "Text29", "Text30", "Text31", "Text32", "Text33", "Text34"),
                     "orientation", list("Text51", "Text52", "Text53", "Text54", "Text55", "Text56", "Text57", "Text58", "Text59", "Text510"),
                     "error", list("Text251", "Text261", "Text271", "Text281", "Text291", "Text301", "Text311", "Text321", "Text331", "Text341")));
-    static final Spec SWAP = new Spec("VHTS01I", "Text3", fields("from", "txtFrom", "to", "txtTo"), Map.of());
     static final Spec SPLIT = new Spec("VHSC01I", "txtFooter", fields("consist", "txtConNo", "dash", "txtDashNo", "time", "txtTimeInService",
             "leftConsist", "txtLeftCon", "rightConsist", "txtRightCon", "splitTime", "txtSplitTime", "splitLocation", "txtSplitLocation"),
             columnsOf("left", numbered("txtLeftCon", 10), "right", numbered("txtRightCon", 10)));
@@ -75,107 +85,195 @@ public final class ConsistMaintenanceService {
         return m;
     }
 
-    private final ConsistRuleScreens screens;
+    private final MessageResolver messages;
+    private final Backend backend;
+    private final Clock clock;
+    private final String terminal;
 
-    public ConsistMaintenanceService(ConsistRuleScreens screens) {
-        this.screens = screens;
+    /** {@code terminal}: the terminal id the old screens were signed on with (maris.engine.terminal-id) */
+    public ConsistMaintenanceService(MessageResolver messages, LegacyProgramService legacy, Clock clock, String terminal) {
+        this.messages = messages;
+        this.backend = new LegacyBackend(legacy);
+        this.clock = clock;
+        this.terminal = terminal;
     }
 
     // ---- the screens ---------------------------------------------------------------------------------------------
 
     /** VHMT01I: the consist typed (VHMT01IS-YT-CON): what the screen fills in for it */
     public Result makeTrainCheck(String group, String consist) {
-        return run(MAKE_TRAIN, group, List.of(Step.type("ConNotxt1", required(consist)), Step.leave("ConNotxt1")), null);
+        String c = required(consist);
+        MakeTrainRules r = makeTrainScreen(group);
+        r.typeConsist(c);
+        r.leaveConsist();
+        return result(MAKE_TRAIN, r::shown, List.of(), null);
     }
 
     /** VHMT01I: consist, in-service date and time and up to 10 cars typed, then Create */
     public Result makeTrain(String group, String consist, String date, String time, List<String> cars, Map<String, Boolean> answers) {
-        List<Step> s = new ArrayList<>(List.of(Step.type("ConNotxt1", required(consist)), Step.leave("ConNotxt1"),
-                Step.type("DateSrvtxt1", text(date)), Step.type("TimeSrvTXT1", text(time))));
-        typeColumn(s, MAKE_TRAIN.columns().get("car"), cars);
-        s.add(Step.press("Create_btn1"));
-        return run(MAKE_TRAIN, group, s, answers);
+        String c = required(consist);
+        if (cars != null && cars.size() > 10) throw new InvalidRequestException("At most 10 cars.");
+        MakeTrainRules r = makeTrainScreen(group);
+        r.typeConsist(c);
+        r.leaveConsist();
+        r.typeDate(text(date));
+        r.typeTime(text(time));
+        if (cars != null) for (int i = 0; i < cars.size(); i++) {
+            if (cars.get(i) != null && !cars.get(i).isBlank()) r.typeCar(i + 1, cars.get(i).strip());
+        }
+        r.create();                                                     // VHMT01I asks no questions: answers are not used
+        return result(MAKE_TRAIN, r::shown, List.of(), null);
+    }
+
+    private MakeTrainRules makeTrainScreen(String group) {
+        MakeTrainRules r = new MakeTrainRules(new Calls(backend), clock, group == null ? "" : group, terminal);
+        r.open();
+        return r;
     }
 
     /** VHCM01I: the train to combine into, and the train and its before/after position: the cars of both */
     public Result combineList(String group, String combineTrain, String train, String beforeAfter) {
-        return run(COMBINE, group, combineSteps(combineTrain, train, beforeAfter), null);
+        CombineTrainRules r = combineScreen(group, combineTrain, train, beforeAfter);
+        return result(COMBINE, r::shown, List.of(), null);
     }
 
-    private static List<Step> combineSteps(String combineTrain, String train, String beforeAfter) {
-        return new ArrayList<>(List.of(Step.type("Text11", required(combineTrain)), Step.leave("Text11"), Step.type("Text31", text(train)),
-                Step.type("Text2", text(beforeAfter)), Step.leave("Text2")));
+    /** VHCM01I opened, the combine train typed and left (COM-TRAIN), the train and before/after typed, before/after left (LIST) */
+    private CombineTrainRules combineScreen(String group, String combineTrain, String train, String beforeAfter) {
+        String c = required(combineTrain);
+        CombineTrainRules r = new CombineTrainRules(new Calls(backend), clock, group == null ? "" : group, terminal);
+        r.open();
+        r.typeCombineTrain(c);
+        r.leaveCombineTrain();
+        r.typeTrain(text(train));
+        r.typeBeforeAfter(text(beforeAfter));
+        r.leaveBeforeAfter();
+        return r;
     }
 
     /** VHCM01I: the trains listed, the new train number, out-of-service time and location typed, then Combine */
     public Result combine(String group, String combineTrain, String train, String beforeAfter, String newTrain, String time, String location,
                           Map<String, Boolean> answers) {
-        List<Step> s = combineSteps(combineTrain, train, beforeAfter);
-        s.add(Step.type("Text411", text(newTrain)));
-        s.add(Step.type("Text511", text(time)));
-        s.add(Step.type("Text3", text(location)));
-        s.add(Step.press("Push_Button4"));
-        return run(COMBINE, group, s, answers);
+        CombineTrainRules r = combineScreen(group, combineTrain, train, beforeAfter);
+        r.typeNewTrain(text(newTrain));
+        r.typeTime(text(time));
+        r.typeLocation(text(location));
+        r.combine();                                                    // VHCM01I asks no questions: answers are not used
+        return result(COMBINE, r::shown, List.of(), null);
     }
 
-    /** VHCT01I: the screen as it opens (VHCT01IS-INIT: the proposed out-of-service time) */
+    /** VHCT01I: the screen as it opens (VHCT01IS-INIT: the revenue date) */
     public Result clearStart(String group) {
-        return run(CLEAR, group, List.of(), null);
+        ClearTrainRules r = clearScreen(group, null);
+        return clearResult(r);
     }
 
     /** VHCT01I: consist, out-of-service time, yard and made-in-error typed, then Clear Train */
     public Result clear(String group, String consist, String time, String yard, String madeInError, Map<String, Boolean> answers) {
-        List<Step> s = new ArrayList<>(List.of(Step.type("Text1", required(consist))));
-        if (time != null) s.add(Step.type("Text2", time));
-        s.add(Step.type("Text13", text(yard)));
-        s.add(Step.type("Text14", text(madeInError)));
-        s.add(Step.press("Push_Button3"));
-        return run(CLEAR, group, s, answers);
+        String c = required(consist);
+        ClearTrainRules r = clearScreen(group, answers);
+        r.typeConsist(c);
+        if (time != null) r.typeTime(time);
+        r.typeYard(text(yard));
+        r.typeMadeInError(text(madeInError));
+        r.clearTrain();
+        return clearResult(r);
+    }
+
+    /** VHCT01I opened from the vehicle menu: the menu's tables (VH01A01) loaded first, then INIT */
+    private ClearTrainRules clearScreen(String group, Map<String, Boolean> answers) {
+        ClearTrainRules r = new ClearTrainRules(new Calls(backend), clock, group == null ? "" : group, terminal);
+        if (answers != null) answers.forEach(r::answer);
+        r.menuTables();
+        r.open();
+        return r;
+    }
+
+    private static Result clearResult(ClearTrainRules r) {
+        List<String> q = r.question();
+        return result(CLEAR, r::shown, r.notices(), q == null ? null : new Question(q.get(0), q.get(1)));
     }
 
     /** VHCC01I: the consist typed (VHCC01IS-TEXT): its cars */
     public Result changeList(String group, String consist) {
-        return run(CHANGE, group, List.of(Step.type("Text1", required(consist)), Step.leave("Text1")), null);
+        String c = required(consist);
+        ChangeConsistRules r = changeScreen(group);
+        r.typeConsist(c);
+        r.leaveConsist();
+        return result(CHANGE, r::shown, List.of(), null);
     }
 
     /** VHCC01I: the consist listed, the new car numbers typed (blank keeps a car), then Update */
     public Result change(String group, String consist, List<String> newCars, Map<String, Boolean> answers) {
-        List<Step> s = new ArrayList<>(List.of(Step.type("Text1", required(consist)), Step.leave("Text1")));
-        typeColumn(s, CHANGE.columns().get("newCar"), newCars);
-        s.add(Step.press("Push_Button1"));
-        return run(CHANGE, group, s, answers);
+        String c = required(consist);
+        if (newCars != null && newCars.size() > 10) throw new InvalidRequestException("At most 10 cars.");
+        ChangeConsistRules r = changeScreen(group);
+        r.typeConsist(c);
+        r.leaveConsist();
+        if (newCars != null) for (int i = 0; i < newCars.size(); i++) {
+            if (newCars.get(i) != null && !newCars.get(i).isBlank()) r.typeNewCar(i + 1, newCars.get(i).strip());
+        }
+        r.update();                                                     // VHCC01I asks no questions: answers are not used
+        return result(CHANGE, r::shown, List.of(), null);
+    }
+
+    private ChangeConsistRules changeScreen(String group) {
+        ChangeConsistRules r = new ChangeConsistRules(new Calls(backend), clock, group == null ? "" : group, terminal);
+        r.open();
+        return r;
     }
 
     /** VHTS01I: each from/to pair added to the swap list (Swap Consists), then Update */
     public Result swap(String group, List<List<String>> pairs, boolean update, Map<String, Boolean> answers) {
         if (pairs == null || pairs.isEmpty()) throw new InvalidRequestException("At least one from / to consist pair is required.");
-        List<Step> s = new ArrayList<>();
+        SwapRules r = new SwapRules(new Calls(backend), clock, group == null ? "" : group, terminal);
+        r.open();
         for (List<String> p : pairs) {
-            s.add(Step.type("txtFrom", p.isEmpty() ? "" : text(p.get(0))));
-            s.add(Step.type("txtTo", p.size() < 2 ? "" : text(p.get(1))));
-            s.add(Step.press("pbtSwap"));
+            r.typeFrom(p.isEmpty() ? "" : text(p.get(0)));
+            r.typeTo(p.size() < 2 ? "" : text(p.get(1)));
+            r.swap();
         }
-        if (update) s.add(Step.press("pbtUpdate"));
-        return run(SWAP, group, s, answers);
+        if (update) r.update();
+        return new Result(r.message(), List.of(), null, fields("from", r.from(), "to", r.to()), List.of(), r.swaps());
     }
 
     /** VHSC01I: the consist typed (VHSC01IS-ORG-CON): its cars */
     public Result splitList(String group, String consist) {
-        return run(SPLIT, group, List.of(Step.type("txtConNo", required(consist)), Step.leave("txtConNo")), null);
+        String c = required(consist);
+        SplitRules r = splitScreen(group);
+        r.typeConsist(c);
+        r.leaveConsist();
+        return splitResult(r);
     }
 
     /** VHSC01I: the consist listed, the new consists typed, the split car (3..9) chosen, split time and location typed, then Update */
     public Result split(String group, String consist, int atCar, String leftConsist, String rightConsist, String splitTime, String splitLocation,
                         Map<String, Boolean> answers) {
         if (atCar < 3 || atCar > 9) throw new InvalidRequestException("The split car is car 3 to 9.");
-        List<Step> s = new ArrayList<>(List.of(Step.type("txtConNo", required(consist)), Step.leave("txtConNo")));
-        s.add(Step.type("txtLeftCon", text(leftConsist)));           // the split car button needs both new consist numbers
-        s.add(Step.type("txtRightCon", text(rightConsist)));
-        s.add(Step.press("pbtSplitButton" + atCar));
-        s.add(Step.type("txtSplitTime", text(splitTime)));
-        s.add(Step.type("txtSplitLocation", text(splitLocation)));
-        s.add(Step.press("pbtUpdate"));
-        return run(SPLIT, group, s, answers);
+        String c = required(consist);
+        SplitRules r = splitScreen(group);
+        r.typeConsist(c);
+        r.leaveConsist();
+        r.typeLeft(text(leftConsist));                                  // the split car button needs both new consist numbers
+        r.typeRight(text(rightConsist));
+        r.splitAt(atCar);
+        r.typeSplitTime(text(splitTime));
+        r.typeSplitLocation(text(splitLocation));
+        r.update();
+        return splitResult(r);
+    }
+
+    private SplitRules splitScreen(String group) {
+        SplitRules r = new SplitRules(new Calls(backend), clock, group == null ? "" : group, terminal);
+        r.open();
+        return r;
+    }
+
+    /** what VHSC01I shows: its boxes by the SPLIT spec, and an XXM0I box per time it opened (the message as it ends) */
+    private Result splitResult(SplitRules r) {
+        List<String> notices = new ArrayList<>();
+        String code = r.messageCode();
+        for (int i = 0; i < r.notices(); i++) if (!code.isBlank()) notices.add(messages.resolve(code, r.messageInserts()).text());
+        return result(SPLIT, r::shown, notices, null);
     }
 
     // ---- helpers -------------------------------------------------------------------------------------------------
@@ -190,38 +288,21 @@ public final class ConsistMaintenanceService {
         return v == null ? "" : v.strip();
     }
 
-    private static void typeColumn(List<Step> s, List<String> widgets, List<String> values) {
-        if (values == null) return;
-        if (values.size() > widgets.size()) throw new InvalidRequestException("At most " + widgets.size() + " cars.");
-        for (int i = 0; i < values.size(); i++) if (values.get(i) != null && !values.get(i).isBlank()) s.add(Step.type(widgets.get(i), values.get(i).strip()));
-    }
-
-    private Result run(Spec spec, String group, List<Step> steps, Map<String, Boolean> answers) {
-        List<String> show = new ArrayList<>(spec.fields().values());
-        show.add(spec.message());
-        spec.columns().values().forEach(show::addAll);
-        ConsistRuleRunner logic = screens.open(spec.screen(), group, spec == CLEAR);    // Clear Train checks the yard against the menu's tables
-        if (answers != null) answers.forEach(logic::answer);
-        for (Step st : steps) {
-            if (logic.unanswered != null) break;
-            if (st.event() == null) logic.type(st.widget(), st.value());
-            else logic.fire(st.widget(), st.event());
-        }
-        View v = screens.view(logic, show);
+    /** a screen's result: its single fields and its car table (rows with something in them), read by widget name */
+    private static Result result(Spec spec, java.util.function.Function<String, String> shown, List<String> notices, Question question) {
         Map<String, String> f = new LinkedHashMap<>();
-        spec.fields().forEach((k, w) -> f.put(k, v.field(w)));
+        spec.fields().forEach((k, w) -> f.put(k, shown.apply(w)));
         List<Map<String, String>> cars = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             Map<String, String> row = new LinkedHashMap<>();
             boolean any = false;
             for (var c : spec.columns().entrySet()) {
-                String val = i < c.getValue().size() ? v.field(c.getValue().get(i)) : "";
+                String val = i < c.getValue().size() ? shown.apply(c.getValue().get(i)) : "";
                 row.put(c.getKey(), val);
                 any |= !val.isEmpty();
             }
             if (any) { row.put("position", String.valueOf(i + 1)); cars.add(row); }
         }
-        List<Map<String, String>> swaps = spec == SWAP ? logic.rows("VHTS01IW-CON-LIST", "DATA-RECORD") : List.of();
-        return new Result(v.field(spec.message()), v.notices(), v.question(), f, cars, swaps);
+        return new Result(shown.apply(spec.message()), notices, question, f, cars, List.of());
     }
 }

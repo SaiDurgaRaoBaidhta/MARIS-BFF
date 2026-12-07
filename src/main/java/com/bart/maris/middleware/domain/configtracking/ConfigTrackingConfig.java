@@ -1,8 +1,9 @@
 package com.bart.maris.middleware.domain.configtracking;
 
-import com.bart.maris.middleware.domain.configqueries.ConfigQueriesRuleScreens;
+import com.bart.maris.middleware.config.MarisProperties;
 import com.bart.maris.middleware.legacy.LegacyProgramService;
 import com.bart.maris.middleware.legacy.control.MessageResolver;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -10,8 +11,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class ConfigTrackingConfig {
     @Bean
-    ConfigTrackingCarService configTrackingCarService(ConfigQueriesRuleScreens configQueriesRuleScreens) {
-        return new ConfigTrackingCarService(configQueriesRuleScreens);
+    ConfigTrackingCarService configTrackingCarService(LegacyProgramService legacy, Clock clock, MarisProperties props) {
+        return new ConfigTrackingCarService(legacy, clock, props.engine().terminalId());
     }
 
     @Bean

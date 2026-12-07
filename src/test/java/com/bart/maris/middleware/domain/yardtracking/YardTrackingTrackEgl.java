@@ -7,7 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads the track windows' texts from the screen bundle (EGL) when a service starts, so nothing is copied into Java.
+ * Test-side reader of the track windows' texts in the screen bundle (EGL): the values YardTrackingTrackData holds and
+ * the test oracles' texts.
  * Module-local helper for the track feature (old VHYT08I, VHYT02I, VHYT06I, VHYT14I).
  */
 public final class YardTrackingTrackEgl {

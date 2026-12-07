@@ -49,7 +49,7 @@ class YardReportsPseudoParityTest {
         });
         for (String w : List.of("VHYT53F", "VHYT53G", "VHYT53K")) p.on(w, in -> Map.of("XDCONTROL", Map.of("urc", 0)));
         p.on("VHYT53H", in -> Map.of("XDCONTROL", Map.of("urc", 0), "VHYT53H_DATA", Map.of("moveSameTrk", "N")));
-        api = new YardReportsPseudoService(p.legacy(), p.messages(), Parity.bundle(), "MARIS-UI");
+        api = new YardReportsPseudoService(p.legacy(), p.messages(), "MARIS-UI");
     }
 
     private static final String[][] GOOD = {{"1001", "A1", "GO", "Y", "N"}, {"1002", "B1", "USABLE", "N", "N"}, {"1003", "C1", "GO", "Y", "N"}};

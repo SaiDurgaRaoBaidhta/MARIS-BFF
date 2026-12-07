@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reads the old screens' rules and texts from the screen bundle (EGL) when a service starts, so nothing is copied into Java.
+ * Test-side reader of the old screens' rules and texts in the screen bundle (EGL): it gives the values YardQueriesData
+ * holds (YardQueriesEglValues, YardQueriesDataTest, the generator work/partb-tools/partb2-gen.sh).
  * Module-local (docs/API_WORK_SPLIT.md: helpers start in the module; yardreports has its own, YardReportsLayout).
  */
 public final class YardQueriesEgl {

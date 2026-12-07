@@ -66,7 +66,7 @@ class ConsistLayUpParityTest {
     }
 
     static ConsistLayUpService api(Parity p) {
-        return new ConsistLayUpService(Parity.bundle(), p.legacy(), p.messages(), p.clock, TERMINAL);
+        return new ConsistLayUpService(p.legacy(), p.messages(), p.clock, TERMINAL);
     }
 
     @SuppressWarnings("unchecked")

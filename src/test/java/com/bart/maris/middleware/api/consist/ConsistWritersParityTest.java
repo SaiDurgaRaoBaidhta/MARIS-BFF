@@ -241,7 +241,7 @@ class ConsistWritersParityTest {
         var oldSent = ConsistRulesOld.byProgram(p.sent);
         assertThat(oldSent.containsKey(c.writer())).as(name + ": the old screen " + (c.written() ? "calls " : "does not call ") + c.writer()).isEqualTo(c.written());
         p.clear();
-        var r = c.api().apply(new ConsistMaintenanceService(ConsistRulesOld.screens(p)));
+        var r = c.api().apply(ConsistRulesOld.service(p));
         assertThat(ConsistRulesOld.byProgram(p.sent)).as(name + " records sent").isEqualTo(oldSent);
         assertThat(r.message().strip()).as(name + " message").isEqualTo(oldMessage);
     }
