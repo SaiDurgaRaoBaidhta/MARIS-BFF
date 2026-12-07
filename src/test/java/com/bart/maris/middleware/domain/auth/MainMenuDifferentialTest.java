@@ -25,7 +25,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class MainMenuDifferentialTest {
     static final int SEEDS = 10, RANDOM_SEEDS = 20;
-    static final String PW = "TESTPW1"; // scripted backends only: a placeholder, not a real login
+    static final String PW = "TESTPW"; // scripted backends only: a placeholder, not a real login (USER_PASSWORD is CHAR 6)
     static final List<String> POOL = Differential.literals("MRSMainMenu.RUIFunctions.egl", "MRS00IS",
             "Y", "N", "SHOPSUPR", "TRBLDESK", "VEHSHOPS", "MRS01I", "HSTOWER", "hstower", "WS00I003", "ZZZZ");
     static final String[] PARTS = {"hsAfcmenu", "hsWaysidemenu", "hsDbmaint", "hsVhshop", "hsTdesk", "hsVsuper", "hsTower", "hsCentral", "hsTmgt",

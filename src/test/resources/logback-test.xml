@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Test-only logging. Logback (and Spring Boot) pick this file over the defaults when it is on the
+  classpath, so tests log WARN and above only. Without it, each legacy call logs an INFO line and a
+  full test run writes over a million lines, which buries the failure in CI.
+  To debug one test locally, raise a logger here, e.g. <logger name="com.bart.maris" level="INFO"/>.
+-->
+<configuration>
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+  <root level="WARN">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>
